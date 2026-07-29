@@ -138,6 +138,7 @@ export interface ScrapeZone {
   enabled: boolean;
   remote_only: boolean;
   indeed: boolean;
+  hint: string;
 }
 
 export async function fetchScrapeZones(): Promise<{ zones: ScrapeZone[] }> {

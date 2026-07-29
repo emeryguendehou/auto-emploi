@@ -25,7 +25,8 @@ config et la qualité du tri avant un run large. Ne pas gaspiller les quotas gra
 ## Procédure
 
 ### 1. Cadrer la campagne
-Confirmer avec l'utilisateur : zones (France / Canada / International), mots-clés, types
+Confirmer avec l'utilisateur : zones (celles déclarées dans `SEARCH_LOCATIONS`, aujourd'hui
+France / Canada / Europe (remote) / Royaume-Uni / Suisse), mots-clés, types
 de contrat, et le **seuil de score** retenu (ex. ≥ 60). Réglable via le dashboard
 (section Configuration) ou `config.py`.
 

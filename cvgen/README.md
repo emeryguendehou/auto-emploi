@@ -33,7 +33,7 @@ Dans ta phase `generate`, pour chaque offre retenue de `jobs_global.json` :
 Mapping recommandé de tes champs → `offer_dict` :
 title, company, description (texte brut), category (celle de ton scoring),
 keywords (si ton scorer en extrait), country (déduis-le de la zone de scrape :
-France→fr, Canada→ca-qc si l'offre est en français sinon ca-en, International→intl).
+France→fr, Canada→ca-qc si l'offre est en français sinon ca-en, toute autre zone→intl).
 
 ## Le hook LLM (accroche)
 

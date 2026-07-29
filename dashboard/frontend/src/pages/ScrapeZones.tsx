@@ -5,11 +5,8 @@ import PageHeader from '../components/PageHeader';
 import Toast from '../components/Toast';
 import { fetchScrapeZones, saveScrapeZones, type ScrapeZone } from '../api/api';
 
-const ZONE_HINT: Record<string, string> = {
-  'France': 'Tous modes de travail (présentiel, hybride, télétravail).',
-  'Canada': 'Télétravail uniquement — réalisable depuis la France.',
-  'International (full remote)': 'Tous les pays (monde entier), télétravail uniquement.',
-};
+// Les descriptions viennent du champ "hint" de config.SEARCH_LOCATIONS, servi par
+// l'API : ajouter une zone ne demande donc aucune modification ici.
 
 export default function ScrapeZones() {
   const [zones, setZones] = useState<ScrapeZone[]>([]);
@@ -68,13 +65,13 @@ export default function ScrapeZones() {
               </span>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                 <span style={{ fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  {z.label.startsWith('International')
+                  {z.remote_only
                     ? <Globe size={14} strokeWidth={1.8} />
                     : <MapPin size={14} strokeWidth={1.8} />}
                   {z.label}
                 </span>
                 <span className="field-hint" style={{ margin: 0 }}>
-                  {ZONE_HINT[z.label] ?? ''}
+                  {z.hint}
                   {z.indeed ? ' · LinkedIn + Indeed' : ' · LinkedIn seul'}
                 </span>
               </span>

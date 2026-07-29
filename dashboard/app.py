@@ -231,7 +231,7 @@ async def api_job_types():
 
 @app.get("/api/scrape-zones")
 async def api_scrape_zones():
-    """Zones de scrape et leur état d'activation (France / Canada / International)."""
+    """Zones de scrape et leur état d'activation, d'après SEARCH_LOCATIONS."""
     return JSONResponse({"zones": editor.read_zones()})
 
 

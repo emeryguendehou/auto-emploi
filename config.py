@@ -69,6 +69,8 @@ MAX_JOB_AGE_SECONDS = MAX_JOB_AGE_DAYS * 24 * 3600  # fenêtre en secondes (Link
 # - Europe (remote) couvre l'UE via le geoId 91000000 ; le Royaume-Uni et la
 #   Suisse en sont absents, d'où leurs zones dédiées.
 # Indeed étant mono-pays, il n'est lancé que là où indeed_country est défini.
+# Le champ "hint" est la description affichée dans le dashboard (page « Zones de
+# scrape ») : la renseigner ici évite que l'UI dérive à chaque zone ajoutée.
 # geoId LinkedIn éditables : France=105015875, Worldwide=92000000,
 # Île-de-France=104246759, Canada=101174742, Royaume-Uni=101165590,
 # Suisse=106693272, USA=103644278.
@@ -79,6 +81,7 @@ SEARCH_LOCATIONS = [
         "linkedin_remote_only": False,
         "indeed_country": "FR",
         "indeed_location": "France",
+        "hint": "Tous modes de travail : présentiel, hybride, télétravail.",
     },
     {
         # Canada : full remote uniquement (poste tenable depuis la France).
@@ -88,6 +91,7 @@ SEARCH_LOCATIONS = [
         "linkedin_remote_only": True,
         "indeed_country": "CA",
         "indeed_location": "Canada",
+        "hint": "Télétravail uniquement — poste tenable depuis la France. Campagne ponctuelle.",
     },
     {
         # Europe en remote : geoId "Union Européenne" (91000000). Le geoId
@@ -100,6 +104,7 @@ SEARCH_LOCATIONS = [
         "linkedin_remote_only": True,
         "indeed_country": None,   # Indeed est mono-pays -> non lancé ici
         "indeed_location": None,
+        "hint": "Union européenne, télétravail uniquement. Le Royaume-Uni et la Suisse en sont exclus (zones dédiées).",
     },
     {
         # Royaume-Uni : hors geoId UE (91000000), donc absent de la zone
@@ -111,6 +116,7 @@ SEARCH_LOCATIONS = [
         "linkedin_remote_only": True,
         "indeed_country": None,
         "indeed_location": None,
+        "hint": "Télétravail uniquement — hors UE, un poste sur site supposerait un visa de travail.",
     },
     {
         # Suisse : hors geoId UE également. Full remote uniquement (le travail
@@ -121,6 +127,7 @@ SEARCH_LOCATIONS = [
         "linkedin_remote_only": True,
         "indeed_country": None,
         "indeed_location": None,
+        "hint": "Télétravail uniquement — hors UE, un poste sur site supposerait un permis de travail.",
     },
 ]
 
