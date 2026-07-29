@@ -2,6 +2,7 @@ import asyncio
 import json
 import os
 import re
+from collections import Counter
 from typing import Any, Dict, List, Optional
 from datetime import datetime
 from pathlib import Path
@@ -18,6 +19,7 @@ from google import genai
 import utils
 import config
 import prefilter
+import company_exclusions
 import llm_logger
 
 load_dotenv(Path(__file__).parent.parent / ".env")
@@ -820,6 +822,16 @@ def filter_jobs(
 
 async def match_jobs(jobs: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
     logger.info(f"Starting matching for {len(jobs)} jobs...")
+
+    # Entreprises en période de carence : on écarte AVANT le LLM (zéro quota
+    # consommé). Volontairement, ces offres ne sont pas scorées à 0 : elles
+    # restent score=None, donc à l'expiration de la carence le run suivant les
+    # traitera normalement, sans intervention.
+    jobs, en_carence = company_exclusions.partition_jobs(jobs)
+    if en_carence:
+        par_entreprise = Counter(j.get("_exclusion_company", "?") for j in en_carence)
+        detail = ", ".join(f"{name} ({n})" for name, n in par_entreprise.most_common())
+        logger.info(f"[CARENCE] {len(en_carence)} offre(s) mise(s) de côté — {detail}")
 
     analyzed = await analyze_jobs_batch(jobs)
     filtered = filter_jobs(analyzed)

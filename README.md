@@ -29,6 +29,7 @@ n'importe quel métier, contrat ou pays sans toucher au code.
 
 - **Collecte multi-sources** : LinkedIn et Indeed (via Apify), sur plusieurs zones (France, Canada, International remote).
 - **Pré-filtre déterministe** : écarte le hors-cible (contrat, expérience trop élevée, géo incompatible) **sans coût LLM**.
+- **Carences entreprises** : met une entreprise de côté 1 à 12 mois après une candidature, puis la réintègre automatiquement à l'échéance.
 - **Scoring par LLM** : chaque offre reçoit une note de fit (0-100), une catégorie, un résumé et quatre notes annexes (rémunération, entreprise, flexibilité, évolution), agrégées en un **score global** pondéré.
 - **Génération de CV ciblés** : un CV PDF d'une page, adapté à l'annonce, à partir d'une source de vérité unique — sans rien inventer.
 - **Tableau de bord web** : configuration, exécution en direct, suivi des candidatures, thème clair/sombre.
@@ -67,6 +68,9 @@ Sources (LinkedIn / Indeed)
         │  scraper.py — collecte + normalisation
         ▼
 Pré-filtre (prefilter.py)  ──►  écarte le hors-cible, sans LLM
+        │
+Carences (company_exclusions.py)  ──►  met de côté les entreprises en période
+        │                               de carence, réversible à l'échéance
         ▼
 Scoring (matcher.py)  ──►  note de fit + 4 axes → score global sur 100
         │                  rotation automatique des fournisseurs LLM
@@ -214,7 +218,27 @@ contrats hors CDI/CDD :
 mission
 ```
 
-### 8. Prompts & Quotas — pages dédiées
+### 8. Exclusions entreprises — page « Exclusions entreprises »
+
+Met une entreprise de côté le temps de sa **période de carence** — ce délai (souvent 6 mois) pendant
+lequel une nouvelle candidature n'a aucune chance d'être examinée après un premier envoi ou un
+entretien.
+
+- **Durée** : de 1 à 12 mois, **6 par défaut**. Ré-ajouter une entreprise déjà listée relance sa carence.
+- **Correspondance** : insensible à la casse et aux accents, sur des **mots entiers** — « Sopra Steria »
+  attrape « Sopra Steria Group », mais « Ida » n'attrape pas « Nvidia ».
+- **Effet** : au *scrape* les offres ne sont pas ingérées ; au *process* celles déjà en base sont
+  écartées **avant le LLM**, donc sans consommer de quota.
+- **Expiration automatique** : à l'échéance, l'entreprise sort seule de la liste et une notification
+  l'annonce (pastille dans le menu + bandeau).
+
+Les offres retenues ne sont **pas éliminées** : elles restent non scorées et repassent au scoring dès
+l'expiration. C'est la différence avec le pré-filtre et les exclusions par titre, qui éliminent
+définitivement à 0.
+
+L'état vit dans `data/company_exclusions.json` (gitignoré, personnel).
+
+### 9. Prompts & Quotas — pages dédiées
 
 **Prompts** : la grille de notation du LLM (à ajuster pour durcir/assouplir le tri). **Quotas LLM** :
 les limites journalières et la cadence de chaque fournisseur.
@@ -227,9 +251,9 @@ les limites journalières et la cadence de chaque fournisseur.
 
 `http://127.0.0.1:9090` — pages **Vue d'ensemble**, **Offres**, **Candidatures**, **Offres fermées**,
 **Exécution** (lancer les phases avec logs en direct), **Assistant** (à venir), et toute la
-**Configuration** (Mots-clés, Types de contrat, Zones, Pré-filtre, Prompts, Profil candidat, Mon CV,
-Quotas). Une page **Documentation** intégrée explique chaque écran ; un sélecteur de thème
-clair/sombre est en haut à droite.
+**Configuration** (Mots-clés, Types de contrat, Zones, Pré-filtre, Exclusions entreprises, Prompts,
+Profil candidat, Mon CV, Quotas). Une page **Documentation** intégrée explique chaque écran ; un
+sélecteur de thème clair/sombre est en haut à droite.
 
 ### CLI
 
@@ -243,6 +267,31 @@ poetry run python export_csv.py --min 60                 # export CSV des retenu
 
 Le scoring **avance** : une offre déjà jugée (retenue ou rejetée) ne repasse jamais ; seuls les
 échecs transitoires (quota/réseau) sont réessayés. La dédup se fait sur `titre|entreprise|localisation`.
+
+### Assistant — skills Claude Code
+
+Le dépôt embarque trois **skills** dans `.claude/skills/`. Ce sont des procédures écrites que
+[Claude Code](https://claude.com/claude-code) charge automatiquement quand la demande correspond : au
+lieu de retenir les commandes et l'ordre des étapes, on décrit l'intention en français et l'assistant
+suit le mode d'emploi du projet.
+
+| Skill | À quoi il sert | Se déclenche sur |
+|---|---|---|
+| **`setup`** | Amener un clone vierge à un Auto Emploi fonctionnel : dépendances, `.env` provider par provider (tous gratuits), profil maître, config, lancement du dashboard. | « configure le projet », « par où je commence », « first run » |
+| **`profil`** | Transformer un CV (PDF ou texte collé) en `cvgen/profile_master.yaml` structuré et taggé — la source de vérité qui alimente tous les CV générés. | « importe mon CV », « remplis mon profil » |
+| **`hunt`** | Orchestrer une campagne complète : scrape → filtre → scoring → shortlist → CV ciblés → préparation des candidatures, avec surveillance des quotas. | « lance une recherche », « trouve-moi des offres » |
+
+Ils encodent surtout les **garde-fous** du projet, qu'un assistant générique ignorerait :
+
+- commencer par **une zone et un `--limit` faible** avant tout run large, pour ne pas brûler les
+  quotas gratuits ;
+- **ne jamais inventer** une ligne de CV — un champ absent du CV source reste vide ;
+- ne **jamais saisir** une clé API, un mot de passe, créer un compte ni résoudre un CAPTCHA à la place
+  de l'utilisateur ; l'assistant prépare, l'humain valide le geste irréversible ;
+- signaler un tri douteux plutôt que de le présenter comme fiable.
+
+Les skills sont **optionnels** : le projet s'utilise intégralement par le dashboard et la CLI. Ils ne
+sont lus que si vous ouvrez le dépôt avec Claude Code.
 
 ---
 
@@ -271,6 +320,7 @@ auto-emploi/
 ├── main.py              # Orchestrateur CLI (phases)
 ├── scraper.py           # Scraping multi-sources + normalisation
 ├── prefilter.py         # Pré-filtre déterministe (avant LLM)
+├── company_exclusions.py # Carences entreprises (exclusion temporaire)
 ├── matcher.py           # Scoring LLM + rotation des fournisseurs
 ├── data_loader.py       # Base JSON locale, statuts, dédup
 ├── generator.py         # Lettre de motivation (délègue le CV à cvgen/)
@@ -288,6 +338,8 @@ auto-emploi/
 │
 ├── data/
 │   └── criteres.example.md           # exemple anonymisé (à copier)
+│
+├── .claude/skills/      # Skills Claude Code (setup · profil · hunt)
 │
 ├── .env.example         # modèle de clés API
 └── pyproject.toml

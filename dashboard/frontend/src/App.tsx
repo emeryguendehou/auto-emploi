@@ -9,6 +9,7 @@ import Keywords from './pages/Keywords';
 import JobTypes from './pages/JobTypes';
 import ScrapeZones from './pages/ScrapeZones';
 import Prefilter from './pages/Prefilter';
+import CompanyExclusions from './pages/CompanyExclusions';
 import Prompts from './pages/Prompts';
 import Criteria from './pages/Criteria';
 import Quotas from './pages/Quotas';
@@ -32,6 +33,7 @@ export default function App() {
           <Route path="/job-types" element={<JobTypes />} />
           <Route path="/scrape-zones" element={<ScrapeZones />} />
           <Route path="/prefilter" element={<Prefilter />} />
+          <Route path="/company-exclusions" element={<CompanyExclusions />} />
           <Route path="/prompts" element={<Prompts />} />
           <Route path="/criteria" element={<Criteria />} />
           <Route path="/quotas" element={<Quotas />} />

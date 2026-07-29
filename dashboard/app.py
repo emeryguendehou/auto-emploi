@@ -263,6 +263,88 @@ async def api_prefilter_save(data: dict):
         return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
 
 
+# ── Exclusions temporaires d'entreprises (périodes de carence) ──
+
+@app.get("/api/company-exclusions")
+async def api_company_exclusions():
+    """Entreprises en carence + nombre d'offres actuellement mises de côté.
+
+    Le comptage porte sur les offres non scorées (score=None) : ce sont les
+    seules réellement retenues par la carence. Les offres déjà scorées gardent
+    leur score et restent consultables.
+    """
+    import company_exclusions
+    from data_loader import load_jobs_global
+
+    entries = company_exclusions.active_exclusions()
+
+    held = {e["company_norm"]: 0 for e in entries}
+    if entries:
+        for job in load_jobs_global().get("jobs", {}).values():
+            if job.get("score") is not None or job.get("postule") or job.get("closed"):
+                continue
+            for entry in entries:
+                if company_exclusions.company_matches(job.get("entreprise", ""), entry["company_norm"]):
+                    held[entry["company_norm"]] += 1
+                    break
+
+    return JSONResponse({
+        "exclusions": [{**e, "held_offers": held.get(e["company_norm"], 0)} for e in entries],
+        "default_months": company_exclusions.DEFAULT_MONTHS,
+        "min_months": company_exclusions.MIN_MONTHS,
+        "max_months": company_exclusions.MAX_MONTHS,
+    })
+
+
+@app.post("/api/company-exclusions/add")
+async def api_company_exclusions_add(data: dict):
+    """Ajoute (ou réarme) une carence. Corps : {company, months}."""
+    import company_exclusions
+    try:
+        entry = company_exclusions.add(
+            data.get("company", ""),
+            data.get("months", company_exclusions.DEFAULT_MONTHS),
+        )
+        return JSONResponse({"ok": True, "exclusion": entry})
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
+
+
+@app.post("/api/company-exclusions/remove")
+async def api_company_exclusions_remove(data: dict):
+    """Lève une carence avant son terme. Corps : {company}."""
+    import company_exclusions
+    try:
+        removed = company_exclusions.remove(data.get("company", ""))
+        return JSONResponse({"ok": removed})
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
+
+
+@app.get("/api/notifications")
+async def api_notifications():
+    """Notifications de sortie de carence.
+
+    Volontairement léger (ne lit que le petit JSON d'exclusions) : la sidebar
+    l'interroge périodiquement. C'est aussi ce qui déclenche le balayage des
+    carences échues quand le pipeline ne tourne pas.
+    """
+    import company_exclusions
+    items = company_exclusions.notifications()
+    return JSONResponse({
+        "notifications": items,
+        "unread": sum(1 for n in items if not n.get("read")),
+    })
+
+
+@app.post("/api/notifications/read")
+async def api_notifications_read(data: dict = None):
+    """Marque les notifications comme lues. Corps : {ids?} (toutes si absent)."""
+    import company_exclusions
+    ids = (data or {}).get("ids")
+    return JSONResponse({"ok": True, "marked": company_exclusions.mark_notifications_read(ids)})
+
+
 @app.post("/api/offers/score")
 async def api_offers_score(data: dict):
     """Correction manuelle du score d'une offre (Feature B). Recalcule le score

@@ -164,6 +164,55 @@ export function savePrefilter(p: Partial<Prefilter>) {
   return jsonPost('/prefilter/save', p as Record<string, unknown>);
 }
 
+/** Entreprise en période de carence (on ne re-postule pas avant expiration). */
+export interface CompanyExclusion {
+  company: string;
+  company_norm: string;
+  months: number;
+  added_at: string;
+  expires_at: string;
+  /** Offres non scorées actuellement mises de côté par cette carence. */
+  held_offers: number;
+}
+
+export interface CompanyExclusionsData {
+  exclusions: CompanyExclusion[];
+  default_months: number;
+  min_months: number;
+  max_months: number;
+}
+
+export async function fetchCompanyExclusions(): Promise<CompanyExclusionsData> {
+  return jsonGet<CompanyExclusionsData>('/company-exclusions');
+}
+
+export function addCompanyExclusion(company: string, months: number) {
+  return jsonPost('/company-exclusions/add', { company, months }) as Promise<{
+    ok: boolean; exclusion?: CompanyExclusion; error?: string;
+  }>;
+}
+
+export function removeCompanyExclusion(company: string) {
+  return jsonPost('/company-exclusions/remove', { company }) as Promise<{ ok: boolean }>;
+}
+
+/** Notification de sortie de carence. */
+export interface Notification {
+  id: string;
+  company: string;
+  message: string;
+  created_at: string;
+  read: boolean;
+}
+
+export async function fetchNotifications(): Promise<{ notifications: Notification[]; unread: number }> {
+  return jsonGet('/notifications');
+}
+
+export function markNotificationsRead(ids?: string[]) {
+  return jsonPost('/notifications/read', ids ? { ids } : {});
+}
+
 export function setOfferScore(
   id: string, score: number,
   notes?: { remuneration?: number; entreprise?: number; flexibilite?: number; evolution?: number },

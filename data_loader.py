@@ -15,6 +15,7 @@ GLOBAL_FILE = DATA_DIR / "jobs_global.json"
 load_dotenv(BASE_DIR / ".env")
 
 import utils
+import company_exclusions
 logger = utils.setup_logging("data_loader")
 
 
@@ -73,13 +74,24 @@ def add_jobs_to_global(new_jobs: List[Dict[str, Any]]) -> Dict[str, int]:
     """
     data = load_jobs_global()
     jobs_dict = data.get("jobs", {})
-    
-    stats = {"added": 0, "updated": 0, "duplicates": 0}
+
+    stats = {"added": 0, "updated": 0, "duplicates": 0, "excluded_company": 0}
     today = datetime.now().strftime("%Y-%m-%d")
-    
+
+    # Entreprises en periode de carence : chargees une seule fois pour tout le lot.
+    excl_entries = company_exclusions.active_exclusions()
+
     for job in new_jobs:
         job_id = generate_job_id(job)
         if not job_id:
+            continue
+
+        # Entreprise sous carence -> l'offre n'entre pas en base. A l'expiration,
+        # elle reviendra naturellement lors d'un prochain scrape.
+        excluded_by = company_exclusions.is_excluded(job.get("entreprise", ""), excl_entries)
+        if excluded_by:
+            stats["excluded_company"] += 1
+            logger.info(f"[CARENCE] '{excluded_by}' -> {job.get('titre', '')[:60]}")
             continue
 
         # Classification robuste du type de contrat (source unique de verite).
@@ -115,7 +127,8 @@ def add_jobs_to_global(new_jobs: List[Dict[str, Any]]) -> Dict[str, int]:
     data["jobs"] = jobs_dict
     save_jobs_global(data)
     
-    logger.info(f"Jobs: +{stats['added']} added, ~{stats['updated']} updated, {stats['duplicates']} duplicates")
+    carence = f", {stats['excluded_company']} ecartees (carence entreprise)" if stats["excluded_company"] else ""
+    logger.info(f"Jobs: +{stats['added']} added, ~{stats['updated']} updated, {stats['duplicates']} duplicates{carence}")
     return stats
 
 
