@@ -63,14 +63,15 @@ MAX_JOB_AGE_SECONDS = MAX_JOB_AGE_DAYS * 24 * 3600  # fenêtre en secondes (Link
 
 # Zones de recherche (multi-pays).
 # - France : tous modes de travail (présentiel / hybride / télétravail).
-# - Canada : zone dédiée (priorité), mais full remote uniquement (retour France).
-# - International : le reste du monde en full remote (geoId "Worldwide" 92000000
-#   + f_WT=2), LinkedIn seul. Couvre Europe, US, etc.
-# Pour l'étranger (Canada + International), seul le 100 % télétravail faisable
-# depuis la France est visé. Indeed étant mono-pays, il n'est lancé que là où
-# indeed_country est défini.
+# - Canada / Royaume-Uni / Suisse / Europe : full remote uniquement — seul le
+#   100 % télétravail est tenable depuis la France (la cible durable est un
+#   candidat basé en France). Le Canada est une zone de campagne ponctuelle.
+# - Europe (remote) couvre l'UE via le geoId 91000000 ; le Royaume-Uni et la
+#   Suisse en sont absents, d'où leurs zones dédiées.
+# Indeed étant mono-pays, il n'est lancé que là où indeed_country est défini.
 # geoId LinkedIn éditables : France=105015875, Worldwide=92000000,
-# Île-de-France=104246759, Canada=101174742.
+# Île-de-France=104246759, Canada=101174742, Royaume-Uni=101165590,
+# Suisse=106693272, USA=103644278.
 SEARCH_LOCATIONS = [
     {
         "label": "France",
@@ -80,9 +81,11 @@ SEARCH_LOCATIONS = [
         "indeed_location": "France",
     },
     {
+        # Canada : full remote uniquement (poste tenable depuis la France).
+        # remote_only=False le temps d'un run si l'on veut aussi l'hybride local.
         "label": "Canada",
         "linkedin_geoid": "101174742",
-        "linkedin_remote_only": True,   # étranger -> full remote faisable depuis la France
+        "linkedin_remote_only": True,
         "indeed_country": "CA",
         "indeed_location": "Canada",
     },
@@ -98,6 +101,27 @@ SEARCH_LOCATIONS = [
         "indeed_country": None,   # Indeed est mono-pays -> non lancé ici
         "indeed_location": None,
     },
+    {
+        # Royaume-Uni : hors geoId UE (91000000), donc absent de la zone
+        # « Europe (remote) ». Full remote uniquement : hors UE, un poste sur
+        # site suppose un visa de travail. LinkedIn seul pour ne pas doubler le
+        # quota ; mettre indeed_country="GB" si l'on veut aussi Indeed.
+        "label": "Royaume-Uni",
+        "linkedin_geoid": "101165590",
+        "linkedin_remote_only": True,
+        "indeed_country": None,
+        "indeed_location": None,
+    },
+    {
+        # Suisse : hors geoId UE également. Full remote uniquement (le travail
+        # frontalier suppose une présence sur site + permis de travail).
+        # LinkedIn seul ; indeed_country="CH" si besoin un jour.
+        "label": "Suisse",
+        "linkedin_geoid": "106693272",
+        "linkedin_remote_only": True,
+        "indeed_country": None,
+        "indeed_location": None,
+    },
 ]
 
 # Zones ACTIVÉES pour le scraping (éditable via le dashboard → « Zones de scrape »,
@@ -105,9 +129,11 @@ SEARCH_LOCATIONS = [
 # Une zone à False est simplement ignorée au scraping ; ses offres déjà en base
 # restent. On filtre ici pour ne jamais toucher aux geoId de SEARCH_LOCATIONS.
 SCRAPE_ZONES_ENABLED = {
-    "France": False,
-    "Canada": False,
-    "Europe (remote)": True,
+    "France": True,
+    "Canada": True,
+    "Europe (remote)": False,
+    "Royaume-Uni": True,
+    "Suisse": True,
 }
 
 # Alias acceptés par l'override CLI `--zones` (insensible casse/accents).
@@ -116,6 +142,9 @@ _ZONE_ALIASES = {
     "canada": "Canada", "ca": "Canada",
     "europe": "Europe (remote)", "eu": "Europe (remote)", "ue": "Europe (remote)",
     "international": "Europe (remote)", "intl": "Europe (remote)",
+    "royaume-uni": "Royaume-Uni", "uk": "Royaume-Uni", "gb": "Royaume-Uni",
+    "angleterre": "Royaume-Uni",
+    "suisse": "Suisse", "ch": "Suisse", "switzerland": "Suisse",
 }
 
 
