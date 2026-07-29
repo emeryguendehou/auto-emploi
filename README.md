@@ -27,7 +27,7 @@ n'importe quel métier, contrat ou pays sans toucher au code.
 
 ## Ce que fait Auto Emploi
 
-- **Collecte multi-sources** : LinkedIn et Indeed (via Apify), sur plusieurs zones (France, Canada, International remote).
+- **Collecte multi-sources** : LinkedIn et Indeed (via Apify), sur plusieurs zones (France, Canada, Europe, Royaume-Uni, Suisse).
 - **Pré-filtre déterministe** : écarte le hors-cible (contrat, expérience trop élevée, géo incompatible) **sans coût LLM**.
 - **Carences entreprises** : met une entreprise de côté 1 à 12 mois après une candidature, puis la réintègre automatiquement à l'échéance.
 - **Scoring par LLM** : chaque offre reçoit une note de fit (0-100), une catégorie, un résumé et quatre notes annexes (rémunération, entreprise, flexibilité, évolution), agrégées en un **score global** pondéré.
@@ -203,9 +203,15 @@ Cases à cocher : `CDI`, `CDD`, `STAGE`, `ALTERNANCE`. Exemple : cocher **CDI** 
 
 ### 6. Zones de scrape — page « Zones de scrape »
 
-- **France** — tous modes (présentiel, hybride, télétravail).
-- **Canada** — télétravail uniquement, réalisable depuis la France.
-- **International (full remote)** — monde entier, télétravail uniquement.
+- **France** — tous modes (présentiel, hybride, télétravail). LinkedIn + Indeed.
+- **Canada** — télétravail uniquement, réalisable depuis la France. LinkedIn + Indeed.
+- **Europe (remote)** — Union européenne, télétravail uniquement. LinkedIn seul.
+- **Royaume-Uni** — télétravail uniquement. Hors UE, donc absent de la zone Europe. LinkedIn seul.
+- **Suisse** — télétravail uniquement. Hors UE, donc absente de la zone Europe. LinkedIn seul.
+
+Hors France, seul le 100 % télétravail est retenu : la cible est un candidat basé en France. Les
+zones se déclarent dans `SEARCH_LOCATIONS` (`config.py`), avec leur `geoId` LinkedIn et la
+description affichée dans le dashboard.
 
 ### 7. Pré-filtre — page « Pré-filtre »
 

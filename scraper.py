@@ -490,7 +490,7 @@ async def scrape_all(keyword: str, loc: dict, job_types: list[str] | None = None
             continue
         all_jobs.extend(filter_by_contract(res or [], label))
 
-    # Zone de scrape persistée sur chaque offre (France / Canada / International) :
+    # Zone de scrape persistée sur chaque offre (label de SEARCH_LOCATIONS) :
     # sert à la génération de CV pour déduire le marché cible (fr/ca-qc/ca-en/intl).
     zone = loc.get("label", "")
     for job in all_jobs:

@@ -241,6 +241,7 @@ def read_zones() -> list[dict]:
             "enabled": bool(enabled.get(label, True)),
             "remote_only": bool(loc.get("linkedin_remote_only")),
             "indeed": bool(loc.get("indeed_country")),
+            "hint": loc.get("hint", ""),
         })
     return zones
 

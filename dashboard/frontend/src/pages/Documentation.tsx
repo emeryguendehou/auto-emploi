@@ -395,9 +395,12 @@ agent\\w*\\s+de\\s+s(?:é|e)curit(?:é|e)   → agent(s) de sécurité
         <p className="doc-p">Les zones géographiques interrogées. Une zone désactivée est ignorée au prochain scraping ; les offres déjà collectées restent en base. Au moins une zone active.</p>
         <Fields head={['Zone', 'Portée']} rows={[
           { name: 'France', desc: 'Tous modes de travail (présentiel, hybride, télétravail). LinkedIn + Indeed.' },
-          { name: 'Canada', desc: 'Télétravail uniquement — réalisable depuis la France.' },
-          { name: 'International', desc: 'Monde entier, télétravail uniquement.' },
+          { name: 'Canada', desc: 'Télétravail uniquement — poste tenable depuis la France. LinkedIn + Indeed.' },
+          { name: 'Europe (remote)', desc: 'Union européenne, télétravail uniquement. LinkedIn seul.' },
+          { name: 'Royaume-Uni', desc: 'Télétravail uniquement — hors UE, donc absent de la zone Europe. LinkedIn seul.' },
+          { name: 'Suisse', desc: 'Télétravail uniquement — hors UE, donc absente de la zone Europe. LinkedIn seul.' },
         ]} />
+        <p className="doc-p">Hors France, seul le 100 % télétravail est retenu : la cible est un candidat basé en France. Le pré-filtre écarte ensuite les offres étrangères qui n'annoncent pas un remote réellement mondial.</p>
       </PageDoc>
 
       <PageDoc id="doc-prefilter" eyebrow="Configuration" title="Pré-filtre" to="/prefilter">
