@@ -410,17 +410,42 @@ TITLE_EXCLUSION_LIST = [
     r"ing(?:é|e)nieur\w*\s+poste de travail",
     r"workstation engineer",
     r"\bgmao\b",
-    # Séniorité (audit du 07/07/2026) : uniquement les titres SANS ambiguïté.
-    # "senior" au singulier, "lead", "manager", "expert", "confirmé" restent
-    # tranchés par le LLM : des offres à <= 3 ans d'expérience portent ces titres.
-    r"\bseniors\b",
+    # ── SÉNIORITÉ : EXCLUSION DÉFINITIVE (campagne Canada/Montréal junior,
+    # 23/07/2026). Avant, seuls les titres non ambigus étaient bloqués ici et le
+    # LLM tranchait le reste ; désormais TOUT marqueur de séniorité dans le TITRE
+    # élimine sans appel LLM. Cible = jeune diplômé / 0-3 ans d'expérience.
+    # (Effet de bord assumé : un « Senior » ouvert à 2 ans est écarté aussi.)
+    r"\bseniors?\b",
+    r"\bsr\.?\b",
+    r"\bleads?\b",
+    r"\bleader\b",
+    r"\bstaff\b",
+    r"\bprincipal\b",
+    r"\bexperts?\b",
+    r"\bconfirm(?:é|e)(?:e|s|es)?\b",
+    r"\bexp(?:é|e)riment(?:é|e)(?:e|s|es)?\b",
+    r"\bexperienced\b",
+    r"\barchitecte?s?\b",
+    r"\bmanagers?\b",
+    r"\bresponsables?\b",
+    r"\bsupervisor\b",
     r"\bhead of\b",
     r"\bchief\b",
-    r"\bdirectors?\b",
-    r"\bprincipal\b",
-    r"\bfreelance\b",
+    r"\bdirect(?:or|eur|rice)s?\b",
+    r"\bexecutive\b",
     r"vice(?:-|\s)president",
     r"\bvp\b",
+    r"\bciso\b",
+    r"\brssi\b",
+    r"\bcto\b",
+    r"\bcio\b",
+    # Marqueurs de niveau : III/IV, "level 3+", "L4+" = séniorité déguisée.
+    r"\biii\b",
+    r"\biv\b",
+    r"\blevel\s*(?:3|4|5|6)\b",
+    r"\bniveau\s*(?:3|4|5|6)\b",
+    r"\bl(?:4|5|6|7|8|9)\b",
+    r"\bfreelance\b",
 ]
 
 # ── PRÉ-FILTRE DÉTERMINISTE (avant scoring LLM) ──────────────────────
@@ -435,6 +460,16 @@ PREFILTER_ENABLED = True
 PREFILTER_CONTRACT_TERMS = [
     r"hourly contract",
     r"per hour",
+    # 23/07/2026 — les agences de placement (Pacer, Astra-North, Apptoza...)
+    # remontaient en tête de shortlist Montréal avec des taux horaires que
+    # « per hour » ne matchait pas : « 63-65 CAD/h », « CAD 55-60/hour Inc ».
+    # Marqueurs sans ambiguïté d'une mission (ni CDI ni CDD). « contract » seul
+    # n'est PAS listé : au Québec un « 12-month contract » est un CDD, accepté.
+    r"\bhourly\b",
+    r"\bper hr\b",
+    r"/\s*(?:hr|hour)\b",
+    r"\bw2\b",
+    r"\b1099\b",
     r"\bb2b\b",
     r"corp(?:-|\s)to(?:-|\s)corp",
     r"\bc2c\b",
