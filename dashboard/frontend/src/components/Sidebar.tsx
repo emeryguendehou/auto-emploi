@@ -1,9 +1,12 @@
-import { NavLink } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutGrid, FileText, KeySquare, Briefcase, MessageSquareText,
   UserRound, Gauge, Play, Bot, Zap, Send, Ban, Globe, Filter, BookOpen, IdCard,
+  Building2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { fetchNotifications } from '../api/api';
 
 type Link = { to: string; label: string; icon: LucideIcon };
 type Section = { label: string; links: Link[] };
@@ -27,6 +30,7 @@ const SECTIONS: Section[] = [
       { to: '/job-types', label: 'Types de contrat', icon: Briefcase },
       { to: '/scrape-zones', label: 'Zones de scrape', icon: Globe },
       { to: '/prefilter', label: 'Pré-filtre', icon: Filter },
+      { to: '/company-exclusions', label: 'Exclusions entreprises', icon: Building2 },
       { to: '/prompts', label: 'Prompts', icon: MessageSquareText },
       { to: '/profile-master', label: 'Mon CV', icon: IdCard },
       { to: '/criteria', label: 'Profil candidat', icon: UserRound },
@@ -41,7 +45,31 @@ const SECTIONS: Section[] = [
   },
 ];
 
+/** Interroge périodiquement les sorties de carence non lues. */
+function useUnreadNotifications(): number {
+  const [unread, setUnread] = useState(0);
+  const location = useLocation();
+
+  useEffect(() => {
+    let cancelled = false;
+    const refresh = () => {
+      fetchNotifications()
+        .then(n => { if (!cancelled) setUnread(n.unread); })
+        .catch(() => {});
+    };
+    refresh();
+    // Une carence expire au jour près : un rafraîchissement par minute suffit
+    // largement, et la requête ne lit qu'un petit fichier JSON.
+    const timer = setInterval(refresh, 60_000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [location.pathname]);
+
+  return unread;
+}
+
 export default function Sidebar() {
+  const unread = useUnreadNotifications();
+
   return (
     <nav className="sidebar">
       <div className="brand">
@@ -60,6 +88,11 @@ export default function Sidebar() {
             >
               <l.icon size={15} strokeWidth={1.8} />
               {l.label}
+              {l.to === '/company-exclusions' && unread > 0 && (
+                <span className="nav-badge" title={`${unread} entreprise(s) sortie(s) d'exclusion`}>
+                  {unread}
+                </span>
+              )}
             </NavLink>
           ))}
         </div>

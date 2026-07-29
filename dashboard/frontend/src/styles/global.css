@@ -195,6 +195,23 @@ body {
 }
 .nav-link.active svg { color: var(--accent-hover); opacity: 1; }
 
+/* Pastille de notification (sorties de periode de carence non lues). */
+.nav-badge {
+  margin-left: auto;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--amber);
+  color: var(--bg);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* ══ Main ══ */
 .main {
   flex: 1;
@@ -853,6 +870,12 @@ code.dc{font-family:var(--font-mono);font-size:.85em;background:var(--surface-2)
 select.pm-input { cursor: pointer; }
 .pm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 @media (max-width: 640px) { .pm-grid { grid-template-columns: 1fr; } }
+
+/* Formulaire d'ajout d'une exclusion : nom large + duree etroite, empiles en
+   dessous de 640px (une variante de .pm-grid, pas un style inline, sinon la
+   media query ci-dessus ne peut plus s'appliquer). */
+.ce-add-grid { grid-template-columns: 2fr 1fr; align-items: end; }
+@media (max-width: 640px) { .ce-add-grid { grid-template-columns: 1fr; } }
 .pm-sublabel { display: block; font-size: 10px; font-family: var(--font-mono); letter-spacing: 0.08em; color: var(--text-3); margin-bottom: 3px; }
 .pm-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .pm-item { border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 12px; background: var(--surface-2); }

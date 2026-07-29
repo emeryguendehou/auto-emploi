@@ -63,6 +63,7 @@ export default function Documentation() {
         <a href="#doc-jobtypes">Contrats</a>
         <a href="#doc-zones">Zones</a>
         <a href="#doc-prefilter">Pré-filtre</a>
+        <a href="#doc-exclusions">Exclusions entreprises</a>
         <a href="#doc-prompts">Prompts</a>
         <a href="#doc-criteria">Profil</a>
         <a href="#doc-quotas">Quotas</a>
@@ -413,6 +414,37 @@ agent\\w*\\s+de\\s+s(?:é|e)curit(?:é|e)   → agent(s) de sécurité
         </p>
       </PageDoc>
 
+      <PageDoc id="doc-exclusions" eyebrow="Configuration" title="Exclusions entreprises" to="/company-exclusions">
+        <p className="doc-p">
+          Beaucoup d'entreprises appliquent une <strong>période de carence</strong> après une candidature ou un entretien
+          (souvent 6 mois) : re-postuler pendant ce délai ne mène nulle part. Cette page met une entreprise de côté le
+          temps voulu, puis la réintègre <strong>toute seule</strong> à l'échéance.
+        </p>
+        <Fields head={['Champ', 'Comment ça marche']} rows={[
+          { name: 'Entreprise', desc: <>Casse et accents ignorés (<code className="dc">CAPGEMINI</code> = <code className="dc">Capgemini</code>). La correspondance porte sur des <strong>mots entiers</strong> : « Sopra Steria » attrape « Sopra Steria Group », mais « Ida » n'attrape pas « Nvidia ».</> },
+          { name: 'Durée d\'exclusion', desc: <>De 1 à 12 mois, <strong>6 par défaut</strong>. Ré-ajouter une entreprise déjà listée <strong>relance</strong> sa carence avec la nouvelle durée.</> },
+          { name: 'Expire le', desc: 'Date calculée à l\'ajout. À cette date, l\'entreprise sort automatiquement de la liste — aucune action requise.' },
+          { name: 'Offres en attente', desc: 'Offres déjà en base, non encore scorées, actuellement retenues par cette carence.' },
+          { name: 'Supprimer', desc: 'Lève la carence immédiatement, avant son terme.' },
+        ]} />
+        <p className="doc-p" style={{ marginTop: 12 }}>
+          L'exclusion agit à <strong>deux endroits</strong> : au <em>scrape</em>, les offres de l'entreprise ne sont pas
+          ingérées ; au <em>process</em>, celles déjà en base sont écartées avant le LLM — donc <strong>sans consommer
+          de quota</strong>.
+        </p>
+        <div className="doc-note">
+          <strong>Rien n'est perdu.</strong> Une offre retenue n'est pas éliminée : elle reste <em>non scorée</em>.
+          Dès l'expiration de la carence, le run suivant la traite normalement. C'est ce qui différencie cette page du
+          {' '}<a href="#doc-prefilter">Pré-filtre</a> et des <a href="#doc-keywords">exclusions par titre</a>, qui
+          éliminent définitivement à 0.
+        </div>
+        <p className="doc-p">
+          Quand une entreprise sort de carence, une <strong>notification</strong> apparaît : pastille orange dans le menu
+          et bandeau en haut de la page, du type « L'entreprise Capgemini n'est plus exclue… ». Le bouton
+          {' '}<em>J'ai vu</em> l'acquitte.
+        </p>
+      </PageDoc>
+
       <PageDoc id="doc-prompts" eyebrow="Configuration" title="Prompts" to="/prompts">
         <p className="doc-p">Les instructions envoyées au LLM pour le scoring — le levier le plus puissant sur la sévérité et la grille. À modifier avec soin.</p>
         <Fields head={['Champ', 'Rôle']} rows={[
@@ -449,7 +481,7 @@ agent\\w*\\s+de\\s+s(?:é|e)curit(?:é|e)   → agent(s) de sécurité
           <li className="doc-li"><strong>2. Collecter</strong> — <Link to="/run">Exécution</Link> → Scrape, puis Filter.</li>
           <li className="doc-li"><strong>3. Scorer</strong> — Process (surveillez les <Link to="/quotas">quotas</Link>).</li>
           <li className="doc-li"><strong>4. Trier</strong> — <Link to="/offers">Offres</Link>, onglet Retenues ; corrigez un fit d'un clic si besoin.</li>
-          <li className="doc-li"><strong>5. Postuler</strong> — Générer le CV, ouvrir le lien, puis Postulé (✓) ou Fermer (⊘).</li>
+          <li className="doc-li"><strong>5. Postuler</strong> — Générer le CV, ouvrir le lien, puis Postulé (✓) ou Fermer (⊘). Si l'entreprise applique une carence, ajoutez-la aux <Link to="/company-exclusions">Exclusions entreprises</Link> dans la foulée.</li>
           <li className="doc-li"><strong>6. Suivre</strong> — <Link to="/applications">Candidatures</Link> tient le journal ; l'<Link to="/chat">Assistant</Link> répond à vos questions.</li>
         </ul>
       </section>
