@@ -1,80 +1,35 @@
-# Module CV ciblé — pour la phase `generate` d'Auto Emploi
+# Générer un CV ciblé
 
-## Philosophie (les 3 couches)
+À partir d’une annonce et de votre profil, le générateur sélectionne les expériences, compétences et projets à mettre en avant. Par exemple, pour un poste d’audit IT, il peut faire remonter une revue des habilitations si elle figure dans votre parcours. Il produit un CV en HTML et, lorsqu’un moteur de rendu est disponible, en PDF.
 
-1. **CONTENU** (`profile_master.yaml`) — la seule source de vérité. Tous les
-   bullets sont pré-rédigés en FR et EN, chiffrés, et taggés. On ne rédige
-   JAMAIS au moment de postuler : on sélectionne. C'est ce qui garantit
-   qu'aucun CV généré ne contient d'invention.
-2. **SÉLECTION** (`generate_cv.py`) — les mots-clés de l'offre sont convertis
-   en poids de tags (`KEYWORD_TO_TAGS`), puis chaque bullet/projet/groupe de
-   compétences est scoré. On garde les meilleurs, on réordonne.
-3. **RENDU** (`country_rules.yaml` + `template_options.py` + `city_templates.py`
-   + `templates/*.html`) — 28 gabarits visuels : `classic` (l'ancien gabarit
-   unique, inchangé) + 27 gabarits nommés par ville, reproduits d'après une
-   inspection réelle du catalogue JobLeads (resume-builder) — couleurs,
-   police des titres, forme de photo, disposition, extraites du DOM et des
-   styles calculés, pas devinées depuis des vignettes. Chaque ville pilote
-   `templates/single.html` (une colonne) ou `templates/sidebar.html` (deux
-   colonnes) via un profil de style dans `city_templates.py:CITY_TEMPLATES`.
-   Couleur, police et format papier (A4/Lettre US) restent des réglages
-   ORTHOGONAUX au gabarit (comme chez JobLeads) : une couleur explicite
-   remplace la couleur native de la ville ; "default" la conserve.
-   `classic` + couleur "default" + police "classic" reproduit exactement
-   l'ancien gabarit unique. Photo optionnelle, désactivée par défaut partout.
+## Essayer avec le profil d’exemple
 
-## Usage
+1. Ouvrez un terminal à la **racine du projet** et exécutez `poetry install` avec Python 3.12. La génération ci-dessous fonctionne sans clé API.
+2. Sur une copie neuve, dupliquez [le profil d’exemple](profile_master.example.yaml) dans le même dossier sous le nom `profile_master.yaml`. Si vous avez déjà votre propre profil, gardez-le ou utilisez un clone séparé pour la démonstration.
+3. Depuis la racine, exécutez :
 
-    pip install jinja2 pyyaml weasyprint
-    python generate_cv.py --offer offer.json --out out/
-    python generate_cv.py --offer offer.json --country ca-en --out out/
+   ```sh
+   poetry run python -m cvgen.generate_cv --offer cvgen/examples/offer_grc_fr.json --out out/cv-demo
+   ```
 
-Sans WeasyPrint, le script produit quand même le HTML (imprimable en PDF via
-le navigateur). Deux offres d'exemple sont fournies (`offer_scaleai.json`,
-`offer_grc_fr.json`).
+4. Ouvrez `out/cv-demo/CV_Wavestone_Grc.html`. Avec un moteur PDF disponible, vous trouverez aussi `CV_Wavestone_Grc.pdf` dans ce dossier. Vérifiez les expériences sélectionnées, la langue et le nombre de pages.
 
-## Intégration dans ton pipeline
+Sous Windows, le générateur peut utiliser Edge ou Chrome installé à son emplacement standard. Il peut également utiliser WeasyPrint avec ses dépendances système. Si le terminal indique « PDF non généré », ouvrez le HTML dans votre navigateur et choisissez **Imprimer → Enregistrer au format PDF**.
 
-Dans ta phase `generate`, pour chaque offre retenue de `jobs_global.json` :
+## Utiliser votre propre offre
 
-    from generate_cv import build_cv
-    build_cv(offer_dict, country, master, rules, Path("out/cvs"))
+Remplacez les données fictives de `cvgen/profile_master.yaml` par vos coordonnées et votre parcours. Pour chaque expérience, renseignez les formulations françaises et anglaises que vous souhaitez pouvoir utiliser et ajoutez des mots-clés métier. Les champs et leur structure figurent dans [le profil d’exemple](profile_master.example.yaml).
 
-Mapping recommandé de tes champs → `offer_dict` :
-title, company, description (texte brut), category (celle de ton scoring),
-keywords (si ton scorer en extrait), country (déduis-le de la zone de scrape :
-France→fr, Canada→ca-qc si l'offre est en français sinon ca-en, toute autre zone→intl).
+Prenez [l’offre d’exemple](examples/offer_grc_fr.json) comme modèle et enregistrez votre annonce sous `data/mon-offre.json`. Renseignez notamment `title`, `company`, `description` et `keywords`. Lancez ensuite :
 
-## Le hook LLM (accroche)
+```sh
+poetry run python -m cvgen.generate_cv --offer data/mon-offre.json --country fr --template paris --out out/mes-cv
+```
 
-`llm_hook()` est le SEUL endroit où un LLM peut écrire du texte. Branche-y
-Groq/Gemini avec ce contrat strict dans le prompt :
-- interdiction d'inventer une expérience, un outil, un chiffre ;
-- 35 mots max, uniquement le lien profil ↔ offre ;
-- même langue que le CV.
-Tout le reste du CV vient de la base : zéro hallucination possible.
+Pour une offre déjà dans le [tableau de bord](../dashboard/README.md), utilisez **Générer** depuis **Offres**. Le projet convertit la fiche dans le format attendu par le générateur.
 
-## Auto-ajustement à 1 page
+## Adapter le rendu
 
-Le générateur rend le PDF, compte les pages et dégrade gracieusement dans
-cet ordre : centres d'intérêt → groupe de compétences le moins pertinent →
-3e projet → bullets les moins scorés. Ordre modifiable dans `shrink_steps`.
-
-## Entretien du système (le vrai secret du "CV parfait")
-
-- Nouvelle mission freelance ? Ajoute 1-2 bullets taggés dans le YAML,
-  en FR et EN, avec un chiffre. 5 minutes, et toutes tes futures
-  candidatures en profitent.
-- Une offre matche mal ? Le problème est presque toujours dans
-  `KEYWORD_TO_TAGS` : ajoute le vocabulaire de l'offre (ex. "purple team",
-  "MLOps", "SOC 2") vers les bons tags. Le "cerveau" du matching, c'est ce
-  dictionnaire — enrichis-le à chaque candidature.
-- Vérifie TOUJOURS le PDF avant envoi. L'automatisation prépare à 95 %,
-  ton œil fait les 5 % restants (et détecte les cas limites).
-
-## À compléter
-
-- `profile_master.yaml` → `identity.addresses.ca` : ton adresse exacte à
-  Chicoutimi (placeholder actuellement).
-- Éventuellement une adresse e-mail plus durable que @et.esiea.fr / plus
-  pro que entertainmentemery si tu en crées une.
+- **Pays et langue.** Les valeurs de `--country` sont `fr`, `ca-qc`, `ca-en` et `intl`. Les conventions de chaque marché figurent dans [les règles par pays](country_rules.yaml).
+- **Mise en page.** Le modèle classique et les 27 modèles nommés par ville modifient la présentation. Essayez `--template paris` ou `--paper letter`. Le générateur raccourcit le contenu pour viser une page.
+- **Pertinence.** Si une expérience importante ne ressort pas, vérifiez ses mots-clés dans le profil et ceux de l’annonce. Pour étendre le vocabulaire à un nouveau métier, la correspondance `KEYWORD_TO_TAGS` se trouve dans [le générateur](generate_cv.py).
