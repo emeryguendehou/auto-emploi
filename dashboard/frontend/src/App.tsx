@@ -17,6 +17,7 @@ import Run from './pages/Run';
 import Chat from './pages/Chat';
 import Documentation from './pages/Documentation';
 import ProfileMaster from './pages/ProfileMaster';
+import CvTemplates from './pages/CvTemplates';
 
 export default function App() {
   return (
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="/chat" element={<Chat />} />
           <Route path="/documentation" element={<Documentation />} />
           <Route path="/profile-master" element={<ProfileMaster />} />
+          <Route path="/cv-templates" element={<CvTemplates />} />
         </Routes>
       </main>
     </BrowserRouter>

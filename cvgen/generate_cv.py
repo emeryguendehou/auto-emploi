@@ -26,7 +26,7 @@ il n'en rédige jamais. Le profil = variante taggée de profile_master.yaml
 entre les deux via le paramètre `hook` de build_cv (voir cvgen/accroche.py).
 """
 
-import argparse, json, re, sys, unicodedata
+import argparse, base64, json, mimetypes, re, sys, unicodedata
 from pathlib import Path
 
 import yaml
@@ -360,6 +360,17 @@ _HEADLINE_NOISE = re.compile(
     re.IGNORECASE,
 )
 
+# Écriture inclusive ("Développeur(euse)", "Chargé(e) de...", "Auditeur·rice") :
+# correcte dans une offre d'emploi qui s'adresse à tout le monde, mais pas sur
+# le CV du candidat lui-même — accolée au mot sans espace, contrairement aux
+# parenthèses de ville ("(Paris)") qui suivent un espace ou un tiret.
+_INCLUSIVE_SUFFIX = re.compile(
+    r"(?<=\w)(?:\(e\)|\(le\)|\(elle\)|\(euse\)|\(se\)|\(trice\)|\(rice\)|"
+    r"\(ère\)|\(ne\)|\(ive\)|\(al\)|\(ale\)|[·./-](?:e|le|elle|euse|se|trice|"
+    r"rice|ère|ne|ive)\b)",
+    re.IGNORECASE,
+)
+
 # Grades qu'un jeune diplômé ne peut pas afficher honnêtement sous son nom :
 # le titre reprend les mots-clés de l'offre (ATS), jamais un grade surévalué.
 _GRADE_RE = re.compile(
@@ -388,12 +399,17 @@ def clean_headline(title: str, category: str = "", lang: str = "fr") -> str:
     """Intitulé affiché sous le nom : mots-clés exacts de l'offre (ATS), moins
     le bruit de recrutement (H/F, CDI…), les suffixes de ville et les grades
     surévalués (Senior/Manager/Director → remplacés par un rôle honnête)."""
-    t = _HEADLINE_NOISE.sub(" ", title or "")
+    t = _INCLUSIVE_SUFFIX.sub("", title or "")
+    t = _HEADLINE_NOISE.sub(" ", t)
     t = re.sub(r"\(\s*\)", "", t)
     t = re.sub(r"\s{2,}", " ", t).strip(" -–—|/,")
 
     # ville en fin de titre : "(Paris)" ou dernier segment "- Paris"
     t = re.sub(r"\(\s*" + _CITY_RE.pattern + r"\s*\)\s*$", "", t, flags=re.I).strip()
+    # villes multi-mots ("Ile-de-France") en fin de titre : à retirer d'un bloc
+    # AVANT le split par tiret ci-dessous, sinon chaque mot part dans un segment
+    # séparé et le dernier segment seul ("France") ne matche plus la ville entière.
+    t = re.sub(r"[-–—|,]?\s*" + _CITY_RE.pattern + r"\s*$", "", t, flags=re.I).strip(" -–—|/,")
     parts = re.split(r"\s*[-–—|,]\s*", t)
     while len(parts) > 1 and _CITY_RE.fullmatch(norm(parts[-1]).strip("() ")):
         parts.pop()
@@ -482,15 +498,22 @@ def select_profile(master: dict, weights: dict, lang: str) -> str:
     return (best or master["profile_base"])[lang].strip()
 
 
-def build_cv(offer: dict, country: str, master: dict, rules: dict, outdir: Path,
-             hook=None):
-    """Génère le CV ciblé (HTML + PDF).
+def _prepare_render(offer: dict, country: str, master: dict, rules: dict, hook=None,
+                     template=None, color=None, font=None, paper=None, show_photo=None):
+    """Sélectionne le contenu et prépare la fonction de rendu Jinja pour une
+    offre donnée. Partagé par `build_cv` (génération finale, avec ajustement
+    à 1 page + PDF) et `render_preview` (aperçu instantané, sans ajustement
+    ni PDF) — pour que les deux restent rigoureusement le même rendu.
 
-    `hook(offer, lang)` : accroche LLM optionnelle (voir cvgen/accroche.py),
-    insérée entre la variante de profil et la phrase de disponibilité.
-    Par défaut (None) : profil 100 % déterministe, aucune rédaction LLM."""
+    Renvoie `(render, content, rule)` : `render(c, interests_on=True)` rend
+    le HTML pour un contenu `c` (structure de `select_content`) ; `content`
+    est la sélection initiale ; `rule` la convention du pays."""
     rule = rules[country]
     lang = rule["language"]
+    settings = _template_options().resolve(
+        rule, template=template, color=color, font=font, paper=paper, show_photo=show_photo,
+    )
+    photo_url = _photo_data_uri(master["identity"].get("photo")) if settings["show_photo"] else ""
     weights = extract_offer_tags(offer)
     content = select_content(master, weights, lang)
 
@@ -529,10 +552,10 @@ def build_cv(offer: dict, country: str, master: dict, rules: dict, outdir: Path,
         parts.append(avail)
     profile_text = " ".join(parts)
 
-    tpl = Template((HERE / "template_cv.html").read_text(encoding="utf-8"))
+    tpl = Template((HERE / "templates" / f"{settings['template_file']}.html").read_text(encoding="utf-8"))
 
     def render(c, interests_on=True):
-        return tpl.render(
+        ctx = dict(
             lang=lang, T=UI_STRINGS[lang], colon=(" :" if lang == "fr" else ":"),
             identity=idn,
             headline=clean_headline(offer.get("title", ""),
@@ -549,7 +572,46 @@ def build_cv(offer: dict, country: str, master: dict, rules: dict, outdir: Path,
             languages=master["languages"][lang] if not rule["show_languages_cefr"]
                       or lang == "en" else master["languages"]["fr"],
             interests=(master["interests"][lang] if rule["show_interests"] and interests_on else ""),
+            accent=settings["accent"], tint=settings["tint"], font_family=settings["font_family"],
+            page_size=settings["page_size"], show_photo=settings["show_photo"], photo_url=photo_url,
         )
+        if settings.get("city_style"):
+            ctx.update(settings["city_style"])
+        return tpl.render(**ctx)
+
+    return render, content, rule
+
+
+def render_preview(country: str, master: dict, rules: dict, template=None, color=None,
+                    font=None, paper=None, show_photo=None) -> str:
+    """Aperçu HTML instantané (sans ajustement à 1 page ni rendu PDF), offre
+    neutre (aucun mot-clé) — pour l'aperçu live de la page « Modèles CV » du
+    dashboard. Le contenu affiché est celui qui apparaît sur tout CV quel
+    que soit l'offre (expériences "always", pas les "scored")."""
+    offer = {"title": "", "company": "", "description": "", "category": "", "keywords": []}
+    render, content, _rule = _prepare_render(
+        offer, country, master, rules,
+        template=template, color=color, font=font, paper=paper, show_photo=show_photo,
+    )
+    return render(content, True)
+
+
+def build_cv(offer: dict, country: str, master: dict, rules: dict, outdir: Path,
+             hook=None, template=None, color=None, font=None, paper=None, show_photo=None):
+    """Génère le CV ciblé (HTML + PDF).
+
+    `hook(offer, lang)` : accroche LLM optionnelle (voir cvgen/accroche.py),
+    insérée entre la variante de profil et la phrase de disponibilité.
+    Par défaut (None) : profil 100 % déterministe, aucune rédaction LLM.
+
+    `template/color/font/paper/show_photo` : réglages de RENDU optionnels
+    (voir cvgen/template_options.py). Non précisés (None), ils retombent sur
+    la convention du pays (`rule`) puis sur le gabarit historique — le
+    contenu sélectionné, lui, ne change jamais selon ces réglages."""
+    render, content, rule = _prepare_render(
+        offer, country, master, rules, hook=hook,
+        template=template, color=color, font=font, paper=paper, show_photo=show_photo,
+    )
 
     def n_pages(html):
         return _pdf_engine().count_pages(html)
@@ -633,11 +695,42 @@ def _pdf_engine():
     return pdf_engine
 
 
+def _template_options():
+    """Import paresseux du catalogue de rendu (package ou script)."""
+    try:
+        from . import template_options
+    except ImportError:
+        import template_options
+    return template_options
+
+
+def _photo_data_uri(photo_rel: str) -> str:
+    """Encode la photo d'identité (chemin relatif à la racine du projet,
+    ex. "data/identity_photo.jpg") en data URI, pour qu'elle s'affiche sans
+    dépendre de la résolution de chemins relatifs du moteur PDF (le rendu
+    Edge headless part d'un fichier HTML temporaire ailleurs sur le disque)."""
+    if not photo_rel:
+        return ""
+    path = Path(photo_rel)
+    if not path.is_absolute():
+        path = HERE.parent / photo_rel
+    if not path.exists():
+        return ""
+    mime = mimetypes.guess_type(path.name)[0] or "image/jpeg"
+    data = base64.b64encode(path.read_bytes()).decode("ascii")
+    return f"data:{mime};base64,{data}"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--offer", required=True, help="fichier JSON de l'offre")
     ap.add_argument("--country", default=None, help="fr | ca-qc | ca-en | intl (défaut : champ 'country' de l'offre)")
     ap.add_argument("--out", default="out", help="dossier de sortie")
+    ap.add_argument("--template", default=None, help="classic | new-york | paris | … (voir cvgen/city_templates.py)")
+    ap.add_argument("--color", default=None, help="voir cvgen/template_options.py:PALETTES")
+    ap.add_argument("--font", default=None, help="voir cvgen/template_options.py:FONTS")
+    ap.add_argument("--paper", default=None, help="A4 | letter")
+    ap.add_argument("--show-photo", dest="show_photo", action="store_true", default=None)
     args = ap.parse_args()
 
     offer = json.loads(Path(args.offer).read_text(encoding="utf-8"))
@@ -647,7 +740,8 @@ def main():
     if country not in rules:
         sys.exit(f"Pays inconnu : {country} (choix : {', '.join(rules)})")
 
-    build_cv(offer, country, master, rules, Path(args.out))
+    build_cv(offer, country, master, rules, Path(args.out), template=args.template,
+              color=args.color, font=args.font, paper=args.paper, show_photo=args.show_photo)
 
 
 if __name__ == "__main__":

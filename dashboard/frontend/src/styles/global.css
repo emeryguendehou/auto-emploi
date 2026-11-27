@@ -899,3 +899,77 @@ select.pm-input { cursor: pointer; }
 .pm-add-sm:hover { background: var(--accent-muted); }
 .pm-check { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-2); cursor: pointer; user-select: none; }
 .pm-soon { border: 1px dashed var(--border-strong); background: var(--surface-2); border-radius: 10px; padding: 22px; text-align: center; color: var(--text-3); font-size: 13px; }
+
+.pm-photo-row { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.pm-photo-preview {
+  width: 64px; height: 64px; border-radius: 50%; overflow: hidden; flex-shrink: 0;
+  background: var(--surface-2); border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+}
+.pm-photo-preview img { width: 100%; height: 100%; object-fit: cover; }
+.pm-photo-empty { font-size: 9px; color: var(--text-3); text-align: center; padding: 0 6px; }
+.pm-photo-actions { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+
+/* ── Modèles CV (page CvTemplates) ── */
+.cvtpl-tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+.cvtpl-tab {
+  padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg);
+  color: var(--text-2); font-size: 12.5px; font-weight: 500; cursor: pointer; font-family: inherit;
+}
+.cvtpl-tab:hover { background: var(--surface-2); }
+.cvtpl-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.cvtpl-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .cvtpl-layout { grid-template-columns: 1fr; } }
+
+.cvtpl-grid-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.cvtpl-search {
+  display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 7px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text-3); flex-shrink: 0;
+}
+.cvtpl-search input {
+  border: none; background: transparent; outline: none; font-size: 12.5px; color: var(--text-1);
+  font-family: inherit; width: 140px;
+}
+.cvtpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+.cvtpl-grid-scroll { max-height: 560px; overflow-y: auto; padding-right: 4px; }
+.cvtpl-card {
+  text-align: left; border: 1px solid var(--border); border-radius: 10px; padding: 6px;
+  background: var(--surface-2); cursor: pointer; font-family: inherit; color: var(--text-1);
+}
+.cvtpl-card:hover { border-color: var(--border-strong); }
+.cvtpl-card.active { border-color: var(--accent); background: var(--accent-muted); }
+.cvtpl-card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 4px;
+  font-size: 11.5px; font-weight: 600; margin-top: 6px; padding: 0 2px;
+}
+.cvtpl-card-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cvtpl-card-head svg { color: var(--accent); flex-shrink: 0; }
+
+/* Vignette abstraite d'un gabarit : bande/barre latérale/lignes de texte. */
+.tpl-thumb {
+  width: 100%; aspect-ratio: 210 / 297; background: #fff; border: 1px solid var(--border);
+  border-radius: 4px; overflow: hidden; display: flex; flex-direction: column;
+}
+.tpl-thumb-band { height: 20%; flex-shrink: 0; }
+.tpl-thumb-body { flex: 1; display: flex; min-height: 0; }
+.tpl-thumb-side { width: 34%; flex-shrink: 0; opacity: 0.85; }
+.tpl-thumb-main { flex: 1; min-width: 0; padding: 10% 12%; display: flex; flex-direction: column; gap: 7%; }
+.tpl-thumb-line { height: 5%; min-height: 2px; background: #d8dae0; border-radius: 1px; }
+.tpl-thumb-gap { height: 3%; }
+
+.cvtpl-swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+.cvtpl-swatch {
+  width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; cursor: pointer;
+  box-shadow: 0 0 0 1px var(--border) inset;
+}
+.cvtpl-swatch.active { border-color: var(--text-1); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--text-1); }
+
+.cvtpl-preview-card { position: sticky; top: 16px; }
+.cvtpl-preview-frame {
+  width: 100%; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #fff;
+}
+/* Le CV est rendu à sa taille réelle puis réduit avec transform:scale, pour
+   que la page ENTIÈRE tienne dans le panneau au lieu d'un cadre rogné. */
+.cvtpl-preview-scaler { transform-origin: top left; }
+.cvtpl-preview-scaler iframe { border: none; display: block; pointer-events: none; }

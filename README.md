@@ -1,13 +1,17 @@
 # Auto Emploi
 
-Robot de recherche d'emploi (CDI / CDD) qui **collecte** les offres, les **score avec des LLM**
-selon votre profil, génère des **CV ciblés** et se pilote depuis un **tableau de bord web** —
-de la recherche à la candidature, au même endroit.
+Auto Emploi aide à chercher un emploi, à adapter son CV à l’offre et à suivre ses candidatures. Le tableau de bord collecte et classe les annonces. Deux routines Codex peuvent aussi préparer un bilan récurrent, l’une pour les CDI, l’autre pour les alternances.
 
-> **État actuel** : le projet est **prêt à l'emploi pour la recherche de postes en cybersécurité
-> et en intelligence artificielle** — mots-clés, catégories et grille de scoring sont déjà calibrés
-> pour ces domaines. Tout étant piloté par la configuration, des **mises à jour à venir permettront
-> très prochainement de l'ouvrir à d'autres corps de métier**, sans refonte du code.
+**Pour essayer en deux minutes**, suivez [le guide des automatisations](docs/automatisations.md). Avec Python seul, vous pouvez proposer quatre offres fictives, relancer la vérification et constater que le registre les reconnaît.
+
+| Exemple | Ce que la recherche vérifie |
+| --- | --- |
+| CDI en audit IT à Paris | Les missions de revue des habilitations correspondent-elles au stage du candidat ? |
+| CDI en logistique à Lille | Une prise de poste à 6 h est-elle compatible avec son trajet ? |
+| CDI en communication à Nantes | Le candidat dispose-t-il des deux réalisations éditoriales demandées ? |
+| Alternance data et IA à Lyon | La durée et le rythme conviennent-ils à sa formation ? |
+
+Les critères personnels pilotent les routines Codex. La grille de scoring du dashboard est initialement réglée pour la cybersécurité et l’IA. Le guide contient une grille de remplacement et les réglages pour chercher dans d’autres domaines.
 
 ---
 
@@ -73,7 +77,7 @@ Carences (company_exclusions.py)  ──►  met de côté les entreprises en p�
         │                               de carence, réversible à l'échéance
         ▼
 Scoring (matcher.py)  ──►  note de fit + 4 axes → score global sur 100
-        │                  rotation automatique des fournisseurs LLM
+        │                  Gemini direct ou passerelle OmniRoute
         ▼
 Base locale (data/jobs_global.json)  ──►  dédup par identité
         ▼
@@ -85,40 +89,24 @@ assemblage déterministe à partir de `profile_master.yaml`).
 
 ---
 
-## Gratuit par conception
+## Services utilisés
 
-Tout le projet tourne sur des **offres gratuites**. Le problème des tiers gratuits, c'est la
-**limite journalière** : impossible de scorer des milliers d'offres avec une seule clé. La parade :
-le scoreur **répartit la charge sur plusieurs fournisseurs et plusieurs clés**, et **bascule
-automatiquement** dès qu'un slot est épuisé ou en erreur. Un slot sans clé dans le `.env` est
-simplement ignoré.
-
-| Fournisseur | Slots / clés | Modèle | Limite / jour |
-|---|---|---|---|
-| Groq | 4 slots (2 comptes possibles) | `qwen3-32b`, `llama-3.3-70b` (×2), `gpt-oss-120b` | **1 000 / slot** |
-| NVIDIA NIM | 1 | `llama-3.3-70b-instruct` | **100 000** |
-| Gemini | jusqu'à 7 clés | `gemini-2.5-flash-lite` | **20 / clé** (≈ 140 cumulées) |
-| OpenRouter | 2 slots | `gpt-oss-120b`, `nemotron-3-super-120b` | **40 / slot** |
-
-Ordre de bascule : **Groq → NVIDIA → Gemini → OpenRouter**. Côté scraping, **Apify** offre un crédit
-mensuel gratuit (≈ 5 $, soit quelques milliers d'offres). Les quotas sont éditables dans le
-dashboard (page **Quotas LLM**) ou dans `config.py` (`LLM_QUOTAS`).
-
----
+La démonstration du registre fonctionne hors ligne. La collecte LinkedIn et Indeed du dashboard utilise Apify. En mode direct, le scoring utilise Gemini. La passerelle locale facultative OmniRoute peut orienter le scoring, les lettres et l’analyse de CV vers plusieurs modèles. Les coûts et quotas dépendent de vos comptes. [Configurer OmniRoute](docs/omniroute.md)
 
 ## Installation
 
-Prérequis : **Python 3.12**, **Poetry**, **Node.js**.
+Pour le tableau de bord, installez **Python 3.12**, **Poetry** et **Node.js 22** avec npm. Pour le rendu PDF, le projet peut utiliser Edge ou Chrome sous Windows, ou WeasyPrint avec ses dépendances système.
 
 ```bash
-git clone <url-du-repo> auto-emploi
+git clone https://github.com/emeryguendehou/auto-emploi.git
 cd auto-emploi
 
 # 1. Dépendances Python
 poetry install
 
 # 2. Frontend du dashboard (une fois, puis après chaque modif React)
-cd dashboard/frontend && npm install && npm run build && cd ../..
+npm --prefix dashboard/frontend ci
+npm --prefix dashboard/frontend run build
 
 # 3. Fichiers de configuration (copier les exemples anonymisés)
 cp .env.example .env                              # clés API
@@ -140,14 +128,7 @@ Tout se règle depuis le dashboard, mais voici ce que chaque étape attend.
 
 ### 1. Clés API — `.env`
 
-Copiez `.env.example` et remplissez ce que vous avez (un slot vide est ignoré) :
-
-```dotenv
-APIFY_TOKEN_LINKEDIN=apify_api_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-GROQ_API_KEY_1=gsk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-GEMINI_API_KEY_1=AIzaSyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-# ... GEMINI_API_KEY_2 à _7, GROQ_API_KEY_2, OPENROUTER_API_KEY, etc.
-```
+Copiez `.env.example` vers `.env`. Pour essayer uniquement le scoring direct, renseignez `GEMINI_API_KEY_1`. Ajoutez `APIFY_TOKEN_LINKEDIN` pour la collecte LinkedIn ou `APIFY_TOKEN_OTHER` pour Indeed. Pour synchroniser les résultats vers votre espace Notion, renseignez les paramètres Notion. La démonstration sur les quatre offres fictives utilise uniquement le registre local.
 
 ### 2. Mon CV — `cvgen/profile_master.yaml`
 
@@ -283,7 +264,7 @@ suit le mode d'emploi du projet.
 
 | Skill | À quoi il sert | Se déclenche sur |
 |---|---|---|
-| **`setup`** | Amener un clone vierge à un Auto Emploi fonctionnel : dépendances, `.env` provider par provider (tous gratuits), profil maître, config, lancement du dashboard. | « configure le projet », « par où je commence », « first run » |
+| **`setup`** | Amener un clone vierge à un Auto Emploi fonctionnel : dépendances, `.env` selon les services utilisés, profil maître, config, lancement du dashboard. | « configure le projet », « par où je commence », « first run » |
 | **`profil`** | Transformer un CV (PDF ou texte collé) en `cvgen/profile_master.yaml` structuré et taggé — la source de vérité qui alimente tous les CV générés. | « importe mon CV », « remplis mon profil » |
 | **`hunt`** | Orchestrer une campagne complète : scrape → filtre → scoring → shortlist → CV ciblés → préparation des candidatures, avec surveillance des quotas. | « lance une recherche », « trouve-moi des offres » |
 

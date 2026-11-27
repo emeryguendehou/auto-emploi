@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: {{ page_size }}; margin: 0mm; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: {{ font_family }}; font-size: 9.1pt; line-height: 1.25; color: #1a1a1a; }
+  a { color: inherit; text-decoration: none; }
+
+  .band { background: {{ accent }}; color: #fff; padding: 7mm 10mm 5mm; }
+  .band-inner { display: flex; align-items: center; gap: 4mm;
+                {% if photo_mode == 'overlay' %}position: relative; min-height: {{ photo_mm + 2 }}mm;{% endif %} }
+  .band .photo { {% if photo_mode == 'overlay' %}position: absolute; top: 0; left: 0;{% endif %} }
+  .band-text { {% if photo_mode == 'overlay' %}padding-left: {{ photo_mm + 4 }}mm;{% endif %} }
+  .band .name { color: #fff; }
+  .band .contact { color: #fff; opacity: 0.95; margin-top: 1.6mm; font-size: 8.4pt; }
+  .band .contact a { margin: 0 1mm; }
+
+  .page { display: table; width: 100%; table-layout: fixed; }
+  .side { display: table-cell; width: 32%; padding: 8mm 6mm; vertical-align: top;
+          background: {{ sidebar.bg if sidebar else '#fff' }}; color: {{ sidebar.text if sidebar else '#1a1a1a' }}; }
+  .main { display: table-cell; width: 68%; padding: 8mm 8mm; vertical-align: top; background: #fff; }
+
+  .photo { width: {{ photo_mm }}mm; height: {{ photo_mm }}mm; object-fit: cover; flex-shrink: 0;
+           {% if photo_shape == 'circle' %}border-radius: 50%;
+           {% elif photo_shape == 'rounded' %}border-radius: 2mm;
+           {% else %}border-radius: 0;{% endif %} }
+  .side-photo-wrap { text-align: {{ 'center' if name_align == 'center' else 'left' }}; margin-bottom: 2.5mm; }
+  .side .name { font-size: {{ name_pt }}pt; font-weight: {{ name_weight }}; color: {{ name_color }};
+                text-align: {{ name_align }}; }
+  .side .headline { font-size: 8.6pt; margin: 0.6mm 0 3mm; text-align: {{ name_align }}; opacity: 0.9; }
+
+  .side h3 { font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.5pt;
+             border-bottom: 0.7pt solid {{ 'rgba(255,255,255,0.5)' if sidebar and sidebar.text == '#fff' else 'rgba(0,0,0,0.35)' }};
+             padding-bottom: 0.8mm; margin: 3mm 0 1.4mm; }
+  .side h3:first-of-type { margin-top: 0; }
+  .side-line { font-size: 8.3pt; margin-bottom: 1.1mm; word-break: break-word; opacity: 0.96; }
+  .side .skill { font-size: 8.3pt; margin-bottom: 1.3mm; }
+  .side .skill b { display: block; opacity: 0.98; }
+
+  h2 { margin: 0 0 1.3mm; font-size: 10.2pt;
+       {% if title_style == 'plain' %}
+         color: {{ accent }}; font-weight: 600;
+       {% elif title_style in ('upper', 'upper-border') %}
+         color: {{ accent }}; font-weight: 600; text-transform: uppercase; font-size: 9.3pt; letter-spacing: 0.4pt;
+         {% if title_style == 'upper-border' %}border-bottom: 0.8pt solid {{ accent }}; padding-bottom: 0.6mm;{% endif %}
+       {% else %}
+         color: {{ accent }}; font-weight: 600;
+       {% endif %} }
+  .main h2:first-child { margin-top: 0; }
+  .main h2 { margin-top: 2.6mm; }
+
+  .row { display: flex; justify-content: space-between; margin-top: 1.5mm; }
+  .org { font-weight: bold; font-size: 9.5pt; }
+  .dates { font-weight: bold; font-size: 8.8pt; white-space: nowrap; }
+  .row2 { display: flex; justify-content: space-between; }
+  .role, .loc { font-style: italic; font-size: 9pt; color: #333; }
+  ul { margin: 0.4mm 0 0 4.1mm; }
+  li { margin-bottom: 0.5mm; }
+  .tech { font-style: italic; margin-top: 0.2mm; }
+  .projname { font-weight: bold; }
+  .profile { text-align: justify; }
+</style>
+</head>
+<body>
+
+{% if header == 'band' %}
+<div class="band">
+  <div class="band-inner">
+    {% if show_photo and photo_url %}<img class="photo" src="{{ photo_url }}" alt="">{% endif %}
+    <div class="band-text">
+      <div class="name">{{ identity.name }}</div>
+      <div class="headline">{{ headline }}</div>
+    </div>
+  </div>
+  <div class="contact">
+    {{ phone }} · {{ address }} ·
+    <a href="mailto:{{ identity.email }}">{{ identity.email }}</a> ·
+    <a href="https://{{ identity.linkedin }}">{{ identity.linkedin }}</a> ·
+    <a href="https://{{ identity.github }}">{{ identity.github }}</a>
+  </div>
+</div>
+{% endif %}
+
+<div class="page">
+  {% macro side_content() %}
+    {% if header != 'band' %}
+    <div class="side-photo-wrap">
+      {% if show_photo and photo_url %}<img class="photo" src="{{ photo_url }}" alt="">{% endif %}
+    </div>
+    <div class="name">{{ identity.name }}</div>
+    <div class="headline">{{ headline }}</div>
+    <h3>Contact</h3>
+    <div class="side-line">{{ phone }}</div>
+    <div class="side-line">{{ address }}</div>
+    <div class="side-line"><a href="mailto:{{ identity.email }}">{{ identity.email }}</a></div>
+    <div class="side-line"><a href="https://{{ identity.linkedin }}">{{ identity.linkedin }}</a></div>
+    <div class="side-line"><a href="https://{{ identity.github }}">{{ identity.github }}</a></div>
+    {% endif %}
+
+    <h3>{{ T.skills }}</h3>
+    {% for s in skills %}<div class="skill"><b>{{ s.label }}</b>{{ s.content }}</div>{% endfor %}
+
+    <h3>{{ T.certifications }}</h3>
+    <div class="side-line">{{ certifications }}</div>
+
+    <h3>{{ T.languages }}</h3>
+    <div class="side-line">{{ languages }}</div>
+
+    {% if soft_skills %}<h3>{{ T.soft }}</h3><div class="side-line">{{ soft_skills }}</div>{% endif %}
+    {% if interests %}<h3>{{ T.interests }}</h3><div class="side-line">{{ interests }}</div>{% endif %}
+  {% endmacro %}
+
+  {% macro main_content() %}
+    <h2>{{ T.profile }}</h2>
+    <p class="profile">{{ profile_text }}</p>
+
+    <h2>{{ T.experience }}</h2>
+    {% for e in experiences %}
+      <div class="row"><span class="org">{{ e.org }}</span><span class="dates">{{ e.dates }}</span></div>
+      <div class="row2"><span class="role">{{ e.role }}</span><span class="loc">{{ e.location }}</span></div>
+      <ul>{% for b in e.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+    {% endfor %}
+
+    <h2>{{ T.projects }}</h2>
+    {% for p in projects %}
+      <div class="row"><span><span class="projname">{{ p.name }}</span> — {{ p.desc }}</span></div>
+      <div class="tech">{{ T.tech }}{{ p.tech }}</div>
+      <ul>{% for b in p.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+    {% endfor %}
+
+    <h2>{{ T.education }}</h2>
+    {% for ed in education %}
+      <div class="row"><span class="org">{{ ed.degree }}</span><span class="dates">{{ ed.dates }}</span></div>
+      <div class="row2"><span class="role">{{ ed.school }}</span><span class="loc">{{ ed.location }}</span></div>
+    {% endfor %}
+  {% endmacro %}
+
+  {% if sidebar.side == 'right' %}
+    <div class="main">{{ main_content() }}</div>
+    <div class="side">{{ side_content() }}</div>
+  {% else %}
+    <div class="side">{{ side_content() }}</div>
+    <div class="main">{{ main_content() }}</div>
+  {% endif %}
+</div>
+
+</body>
+</html>

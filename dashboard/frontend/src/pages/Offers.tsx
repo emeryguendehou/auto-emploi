@@ -2,7 +2,10 @@ import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { ExternalLink, FileDown, Loader2, Check, Ban } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
-import { fetchOffers, generateCv, cvUrl, setPostule, setClosed, setOfferScore, type Offer } from '../api/api';
+import {
+  fetchOffers, generateCv, cvUrl, setPostule, setClosed, setOfferScore,
+  fetchCvTemplateOptions, type Offer, type CvOption,
+} from '../api/api';
 
 const STATUT_BADGE: Record<string, string> = {
   'Prioritaire': 'badge-green',
@@ -55,6 +58,12 @@ export default function Offers() {
   const [genError, setGenError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [editVal, setEditVal] = useState('');
+  const [templates, setTemplates] = useState<CvOption[]>([]);
+  const [tplChoice, setTplChoice] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    fetchCvTemplateOptions().then(o => setTemplates(o.templates)).catch(() => {});
+  }, []);
 
   const startEdit = (o: Offer) => { setEditing(o.id); setEditVal(String(o.score ?? '')); };
 
@@ -78,7 +87,8 @@ export default function Offers() {
     setGenerating(o.id);
     setGenError(null);
     try {
-      const r = await generateCv(o.id);
+      const tpl = tplChoice[o.id];
+      const r = await generateCv(o.id, tpl ? { template: tpl } : undefined);
       if (r.ok) {
         setOffers((prev) => prev.map((x) => (x.id === o.id ? { ...x, cv_genere: true } : x)));
       }
@@ -208,15 +218,28 @@ export default function Offers() {
                           <FileDown size={14} strokeWidth={1.8} /> PDF
                         </a>
                       ) : o.score && o.score > 0 ? (
-                        <button
-                          className="btn btn-secondary btn-sm"
-                          disabled={generating !== null}
-                          onClick={() => onGenerate(o)}
-                        >
-                          {generating === o.id
-                            ? <Loader2 size={13} strokeWidth={2} className="spin" style={{ animation: 'spin 1s linear infinite' }} />
-                            : 'Générer'}
-                        </button>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                          <select
+                            className="pm-input mono"
+                            style={{ width: 118, padding: '3px 6px', fontSize: 11 }}
+                            title="Gabarit de CV (par défaut : selon le marché de l'offre)"
+                            value={tplChoice[o.id] ?? ''}
+                            disabled={generating !== null}
+                            onChange={e => setTplChoice(prev => ({ ...prev, [o.id]: e.target.value }))}
+                          >
+                            <option value="">Auto (marché)</option>
+                            {templates.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+                          </select>
+                          <button
+                            className="btn btn-secondary btn-sm"
+                            disabled={generating !== null}
+                            onClick={() => onGenerate(o)}
+                          >
+                            {generating === o.id
+                              ? <Loader2 size={13} strokeWidth={2} className="spin" style={{ animation: 'spin 1s linear infinite' }} />
+                              : 'Générer'}
+                          </button>
+                        </div>
                       ) : null}
                     </td>
                     <td>

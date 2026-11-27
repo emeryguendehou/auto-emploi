@@ -6,7 +6,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import BackgroundTasks, FastAPI
+from fastapi import BackgroundTasks, FastAPI, File, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -201,9 +201,16 @@ async def api_offers_closed(data: dict):
 
 @app.get("/api/quotas")
 async def api_quotas():
+    import llm_client
+    mode = llm_client.backend()
     return JSONResponse({
-        "quotas": read_quotas(),
-        "today_usage": editor.get_today_usage(),
+        "backend": mode,
+        "dashboard_url": "http://127.0.0.1:20128/dashboard",
+        "routes": {task: [model for model, _, _ in llm_client.routes(task)]
+                   for task in ("score", "analyse", "lettre")},
+        "quotas": {} if mode == "omniroute" else {
+            k: v for k, v in read_quotas().items() if k.startswith("gemini")},
+        "today_usage": {} if mode == "omniroute" else editor.get_today_usage(),
     })
 
 
@@ -469,6 +476,9 @@ async def api_criteria_save(data: dict):
 
 @app.post("/api/quotas/save")
 async def api_quotas_save(data: dict):
+    import llm_client
+    if llm_client.backend() == "omniroute":
+        return JSONResponse({"ok": False, "error": "Les quotas sont gérés dans OmniRoute."}, status_code=409)
     try:
         quotas = read_quotas()
         int_fields = ["daily_limit", "tpm_limit", "delay_seconds",
@@ -488,6 +498,9 @@ async def api_quotas_save(data: dict):
 
 @app.post("/api/quotas/reset")
 async def api_quotas_reset():
+    import llm_client
+    if llm_client.backend() == "omniroute":
+        return JSONResponse({"ok": False, "error": "Les quotas sont gérés dans OmniRoute."}, status_code=409)
     try:
         editor.reset_quotas_to_default()
         return JSONResponse({"ok": True})
@@ -555,10 +568,16 @@ async def api_generate_cv(data: dict):
     entreprise = utils.safe_filename(job.get("entreprise", "entreprise_unknown"))
     outdir = config.GENERATED_DIR / f"{entreprise}_{datetime.now().strftime('%Y%m%d')}"
 
+    # Réglages de rendu optionnels (modèle/couleur/police/papier/photo) —
+    # absents, la génération suit la convention du pays de l'offre, comme
+    # avant l'ajout des gabarits multiples (voir cvgen/template_options.py).
+    overrides = {k: data[k] for k in ("template", "color", "font", "paper", "show_photo")
+                 if data.get(k) is not None}
+
     try:
         # thread séparé : les rendus Edge (bloquants) ne gèlent pas le serveur
         html_path, pdf_path, _country = await asyncio.to_thread(
-            generate_cv_for_job, job, outdir
+            generate_cv_for_job, job, outdir, None, overrides
         )
     except Exception as e:
         return JSONResponse({"ok": False, "error": str(e)}, status_code=500)
@@ -591,6 +610,144 @@ async def api_download_cv(job_id: str):
         return JSONResponse({"error": "CV non généré"}, status_code=404)
     return FileResponse(cv, filename=Path(cv).name,
                         media_type="application/pdf")
+
+
+# ── Modèles de CV : gabarits, couleurs, police, papier, photo ──
+
+COUNTRY_RULES_FILE = BASE_DIR / "cvgen" / "country_rules.yaml"
+_RENDER_KEYS = ("template", "color", "font", "paper_format", "show_photo")
+
+
+@app.get("/api/cv-template-options")
+async def api_cv_template_options():
+    """Catalogue statique (gabarits, couleurs, polices, formats papier)."""
+    from cvgen import template_options
+    return JSONResponse(template_options.catalog())
+
+
+@app.get("/api/cv-template-prefs")
+async def api_cv_template_prefs():
+    """Réglages de rendu PAR DÉFAUT par marché (country_rules.yaml)."""
+    import yaml
+    try:
+        rules = yaml.safe_load(COUNTRY_RULES_FILE.read_text(encoding="utf-8"))
+        prefs = {country: {k: rule.get(k) for k in _RENDER_KEYS} for country, rule in rules.items()}
+        return JSONResponse({"prefs": prefs})
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=500)
+
+
+@app.post("/api/cv-template-prefs/save")
+async def api_cv_template_prefs_save(data: dict):
+    """Enregistre les réglages de rendu par défaut par marché — ne touche à
+    aucune autre clé de country_rules.yaml (langue, adresse, notes...)."""
+    import yaml
+    prefs = data.get("prefs")
+    if not isinstance(prefs, dict):
+        return JSONResponse({"ok": False, "error": "réglages invalides"}, status_code=400)
+    try:
+        rules = yaml.safe_load(COUNTRY_RULES_FILE.read_text(encoding="utf-8"))
+        for country, settings in prefs.items():
+            if country not in rules or not isinstance(settings, dict):
+                continue
+            for k in _RENDER_KEYS:
+                if k in settings:
+                    rules[country][k] = settings[k]
+        backup = COUNTRY_RULES_FILE.with_suffix(".yaml.bak")
+        backup.write_text(COUNTRY_RULES_FILE.read_text(encoding="utf-8"), encoding="utf-8")
+        COUNTRY_RULES_FILE.write_text(
+            yaml.safe_dump(rules, allow_unicode=True, sort_keys=False, width=1000), encoding="utf-8"
+        )
+        return JSONResponse({"ok": True})
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
+
+
+@app.get("/api/cv-preview")
+async def api_cv_preview(country: str = "fr", template: str | None = None, color: str | None = None,
+                          font: str | None = None, paper: str | None = None, show_photo: bool | None = None):
+    """Aperçu HTML instantané (offre neutre, sans PDF) pour la page Modèles CV."""
+    import yaml
+    from fastapi.responses import HTMLResponse
+    from cvgen.generate_cv import render_preview
+    try:
+        master = yaml.safe_load(PROFILE_MASTER_FILE.read_text(encoding="utf-8"))
+        rules = yaml.safe_load(COUNTRY_RULES_FILE.read_text(encoding="utf-8"))
+        if country not in rules:
+            return JSONResponse({"ok": False, "error": f"marché inconnu : {country}"}, status_code=400)
+        html = render_preview(country, master, rules, template=template, color=color,
+                               font=font, paper=paper, show_photo=show_photo)
+        return HTMLResponse(html)
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=500)
+
+
+# ── Photo d'identité (optionnelle, désactivée par défaut sur tous les CV) ──
+
+PHOTO_EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
+
+
+def _existing_photo_path() -> "Path | None":
+    for ext in PHOTO_EXTENSIONS.values():
+        p = BASE_DIR / "data" / f"identity_photo{ext}"
+        if p.exists():
+            return p
+    return None
+
+
+@app.get("/api/profile-master/photo")
+async def api_profile_master_photo():
+    photo = _existing_photo_path()
+    if not photo:
+        return JSONResponse({"error": "Aucune photo"}, status_code=404)
+    return FileResponse(photo)
+
+
+@app.post("/api/profile-master/photo")
+async def api_profile_master_photo_upload(file: UploadFile = File(...)):
+    """Enregistre la photo d'identité et met à jour profile_master.yaml.
+    N'active l'affichage sur aucun CV : ça reste piloté par show_photo
+    (country_rules.yaml / page Modèles CV), désactivé par défaut."""
+    import yaml
+    ext = PHOTO_EXTENSIONS.get(file.content_type or "")
+    if not ext:
+        return JSONResponse({"ok": False, "error": "Formats acceptés : JPEG, PNG, WebP"}, status_code=400)
+    try:
+        old = _existing_photo_path()
+        if old:
+            old.unlink(missing_ok=True)
+        data_dir = BASE_DIR / "data"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        dest = data_dir / f"identity_photo{ext}"
+        dest.write_bytes(await file.read())
+
+        rel = f"data/identity_photo{ext}"
+        profile = yaml.safe_load(PROFILE_MASTER_FILE.read_text(encoding="utf-8"))
+        profile.setdefault("identity", {})["photo"] = rel
+        PROFILE_MASTER_FILE.write_text(
+            yaml.safe_dump(profile, allow_unicode=True, sort_keys=False, width=1000), encoding="utf-8"
+        )
+        return JSONResponse({"ok": True, "photo": rel})
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
+
+
+@app.delete("/api/profile-master/photo")
+async def api_profile_master_photo_delete():
+    import yaml
+    try:
+        photo = _existing_photo_path()
+        if photo:
+            photo.unlink(missing_ok=True)
+        profile = yaml.safe_load(PROFILE_MASTER_FILE.read_text(encoding="utf-8"))
+        if profile.get("identity", {}).get("photo"):
+            profile["identity"]["photo"] = ""
+            PROFILE_MASTER_FILE.write_text(
+                yaml.safe_dump(profile, allow_unicode=True, sort_keys=False, width=1000), encoding="utf-8"
+            )
+        return JSONResponse({"ok": True})
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
 
 
 @app.post("/api/run/{phase}")

@@ -2,7 +2,7 @@
 name: setup
 description: >-
   Onboarding et configuration initiale d'Auto Emploi sur un clone vierge : dépendances,
-  fichier .env (clés API des providers, tous gratuits), profil maître, config
+  fichier .env (clés des services activés), profil maître, config
   (mots-clés / zones / quotas) et lancement du dashboard. À utiliser quand l'utilisateur
   vient d'installer le projet, ou dit « configure le projet », « installe / setup Auto
   Emploi », « par où je commence », « aide-moi à démarrer », « first run », « getting started ».
@@ -10,10 +10,7 @@ description: >-
 
 # Setup — configuration initiale d'Auto Emploi
 
-Ce skill amène un clone vierge à un Auto Emploi **fonctionnel**. Le projet est conçu
-pour tourner **entièrement sur des tiers gratuits** : la stratégie est de brancher
-plusieurs clés API, car chaque clé apporte son propre quota gratuit et le routeur LLM
-bascule automatiquement de l'une à l'autre.
+Ce skill accompagne la configuration du dashboard et du pipeline. Pour essayer la déduplication sans clé, suivre la démonstration dans `docs/automatisations.md`.
 
 ## Règles de sécurité (non négociables)
 
@@ -29,29 +26,16 @@ bascule automatiquement de l'une à l'autre.
 Vérifier (et guider l'installation si absent) :
 - **Python 3.12+** (`python --version`)
 - **Poetry** (`poetry --version`)
-- **Node.js 18+** (`node --version`), pour compiler le dashboard.
+- **Node.js 22** (`node --version`), pour compiler le dashboard.
 
 ### 2. Dépendances
 `poetry install`
 
-### 3. Fichier `.env` — clés API (tout gratuit)
-Copier le modèle : `cp .env.example .env`. Puis accompagner l'utilisateur, provider par
-provider. **Remplir seulement ce qu'on a** : tout slot vide est ignoré automatiquement.
+### 3. Fichier de configuration
 
-| Provider | Variables | Rôle | Où l'obtenir |
-|---|---|---|---|
-| **Apify** (requis pour scraper) | `APIFY_TOKEN_LINKEDIN`, `APIFY_TOKEN_OTHER` (peut être identique) | Scraping LinkedIn + Indeed | console.apify.com → Settings → API tokens |
-| **Groq** (scoring principal) | `GROQ_API_KEY_1`, `GROQ_API_KEY_2` | LLM rapide gratuit ; 2 comptes = quota doublé | console.groq.com/keys |
-| **Gemini** (fallback, jusqu'à 7 clés) | `GEMINI_API_KEY_1` … `_7` | Chaque clé ajoute du quota gratuit | aistudio.google.com/apikey |
-| **OpenRouter** (recommandé) | `OPENROUTER_API_KEY` | Génération CV (DeepSeek R1 free) + fallback scoring | openrouter.ai/keys |
-| **NVIDIA NIM / Cerebras / Mistral** (optionnels) | `NVIDIA_NIM_API_KEY`, `CEREBRAS_API_KEY`, `MISTRAL_API_KEY` | Élargir la rotation | voir commentaires du `.env.example` |
-| **Notion** (optionnel) | `NOTION_API_KEY`, `NOTION_DB_ID`, `NOTION_PARENT_PAGE_ID` | Miroir des offres | notion.so/my-integrations |
+Sur un clone neuf, copier `.env.example` vers `.env`. Pour la collecte, renseigner `APIFY_TOKEN_LINKEDIN` ou `APIFY_TOKEN_OTHER` selon les sources activées. Le scoring direct utilise `GEMINI_API_KEY_1`. Pour configurer la passerelle facultative, suivre `docs/omniroute.md`. Vérifier les quotas auprès des fournisseurs.
 
-Pour Notion : après avoir renseigné `NOTION_API_KEY` et `NOTION_PARENT_PAGE_ID`, lancer
-`poetry run python setup_notion.py` (crée la base et affiche le `NOTION_DB_ID` à coller).
-
-Les **quotas journaliers configurés** de chaque provider sont visibles et modifiables
-dans le dashboard, page **Quotas LLM**.
+Pour Notion, après avoir renseigné `NOTION_API_KEY` et `NOTION_PARENT_PAGE_ID`, lancer `poetry run python setup_notion.py` et reporter le `NOTION_DB_ID` dans la configuration locale.
 
 ### 4. Profil maître
 Le fichier `cvgen/profile_master.yaml` (gitignoré) alimente la génération de CV.
@@ -66,7 +50,8 @@ et des mots-clés précis conditionnent la qualité du tri.
 
 ### 6. Dashboard
 ```
-cd dashboard/frontend && npm install && npm run build && cd ../..
+npm --prefix dashboard/frontend ci
+npm --prefix dashboard/frontend run build
 poetry run uvicorn dashboard.app:app --port 9090
 ```
 Ouvrir http://localhost:9090. La page **Documentation** décrit chaque écran.

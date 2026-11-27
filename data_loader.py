@@ -1,5 +1,7 @@
 import json
 import os
+import hashlib
+import tempfile
 from pathlib import Path
 from datetime import datetime
 from typing import Dict, Any, List, Optional
@@ -31,14 +33,24 @@ def load_jobs_global() -> Dict[str, Any]:
     """Load the global jobs file."""
     if GLOBAL_FILE.exists():
         try:
-            with open(GLOBAL_FILE, "r", encoding="utf-8") as f:
+            with open(GLOBAL_FILE, "r", encoding="utf-8-sig") as f:
                 data = json.load(f)
+                validate_global(data)
                 logger.info(f"Loaded {len(data.get('jobs', {}))} jobs from global file")
                 return data
-        except json.JSONDecodeError as e:
-            logger.warning(f"Corrupted global file, creating new: {e}")
-            return create_empty_global()
+        except (ValueError, UnicodeError) as e:
+            raise ValueError(
+                f"Registre illisible : {GLOBAL_FILE}. Fichier conservé ; "
+                "réparer ou restaurer une sauvegarde avant de poursuivre."
+            ) from e
     return create_empty_global()
+
+
+def validate_global(data: Dict[str, Any]) -> None:
+    if (not isinstance(data, dict) or not isinstance(data.get("jobs"), dict)
+            or not isinstance(data.get("metadata"), dict)
+            or any(not isinstance(job, dict) for job in data["jobs"].values())):
+        raise ValueError("Invalid registry schema")
 
 
 def create_empty_global() -> Dict[str, Any]:
@@ -56,13 +68,43 @@ def create_empty_global() -> Dict[str, Any]:
 
 
 def save_jobs_global(data: Dict[str, Any]) -> None:
-    """Save the global jobs file."""
+    """Save the global jobs file.
+
+    Each writer owns a unique temporary file. Keep the original in a
+    content-addressed backup and reject observed concurrent modifications.
+    This is not a shared lock: callers must still avoid concurrent updates.
+    """
+    validate_global(data)
+    original = GLOBAL_FILE.read_bytes() if GLOBAL_FILE.exists() else None
+    if original is not None:
+        # Never overwrite an unreadable database, even with a stale in-memory copy.
+        validate_global(json.loads(original.decode("utf-8-sig")))
     data["metadata"]["last_updated"] = datetime.now().strftime("%Y-%m-%d")
     data["metadata"]["total_jobs"] = len(data.get("jobs", {}))
-    
-    with open(GLOBAL_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
-    
+
+    payload = json.dumps(data, indent=2, ensure_ascii=False).encode("utf-8")
+    if original is not None:
+        backup_dir = GLOBAL_FILE.parent / "registry_backups"
+        backup_dir.mkdir(exist_ok=True)
+        backup = backup_dir / (hashlib.sha256(original).hexdigest() + ".json")
+        if not backup.exists():
+            backup.write_bytes(original)
+        if backup.read_bytes() != original:
+            raise RuntimeError("Registry backup verification failed")
+    handle, tmp_path = tempfile.mkstemp(dir=GLOBAL_FILE.parent, suffix=".registry.tmp")
+    try:
+        with os.fdopen(handle, "wb") as f:
+            f.write(payload)
+            f.flush()
+            os.fsync(f.fileno())
+        current = GLOBAL_FILE.read_bytes() if GLOBAL_FILE.exists() else None
+        if current != original:
+            raise RuntimeError("Registry changed concurrently; reload before retrying")
+        os.replace(tmp_path, GLOBAL_FILE)
+    finally:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+
     logger.info(f"Saved {len(data['jobs'])} jobs to global file")
 
 

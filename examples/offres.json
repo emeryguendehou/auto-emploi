@@ -1,0 +1,38 @@
+[
+  {
+    "titre": "Auditeur IT junior",
+    "entreprise": "Cabinet Orme Exemple",
+    "localisation": "Paris, France",
+    "type_contrat": "CDI",
+    "reference": "DEMO-AUD-01",
+    "lien": "https://example.org/offres/audit-it",
+    "description": "CDI junior, hybride. Tester les habilitations, recueillir les preuves et rédiger les constats d’audit SI. Un stage en contrôle interne IT est accepté."
+  },
+  {
+    "titre": "Coordinateur logistique junior",
+    "entreprise": "Entrepôts Sillage Exemple",
+    "localisation": "Lille, France",
+    "type_contrat": "CDI",
+    "reference": "DEMO-LOG-02",
+    "lien": "https://example.org/offres/coordination-logistique",
+    "description": "CDI sur site. Suivre les stocks dans le WMS, rapprocher les écarts d’inventaire et coordonner les départs transporteurs. Débutants acceptés après un stage en entrepôt. Prise de poste à 6 h."
+  },
+  {
+    "titre": "Chargée ou chargé de communication éditoriale",
+    "entreprise": "Éditions Tilleul Exemple",
+    "localisation": "Nantes, France",
+    "type_contrat": "CDI",
+    "reference": "DEMO-COM-03",
+    "lien": "https://example.org/offres/communication-editoriale",
+    "description": "CDI junior, deux jours de télétravail. Préparer le calendrier éditorial, rédiger la newsletter et suivre les taux d’ouverture. Deux réalisations rédactionnelles demandées."
+  },
+  {
+    "titre": "Alternance data et IA",
+    "entreprise": "Atelier Boréal Exemple",
+    "localisation": "Lyon, France",
+    "type_contrat": "Alternance",
+    "reference": "DEMO-ALT-04",
+    "lien": "https://example.org/offres/alternance-data",
+    "description": "Apprentissage de douze mois dès septembre. Nettoyer des jeux de données en Python et SQL et documenter les erreurs d’un modèle. Rythme école/entreprise à convenir."
+  }
+]

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: {{ page_size }}; margin: 9mm 13mm; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: {{ font_family }}; font-size: 9.3pt; line-height: 1.25; color: #1a1a1a; }
+  a { color: inherit; text-decoration: none; }
+
+  /* ── En-tête ── */
+  .head { {% if header == 'band' %}background: {{ accent }}; color: #fff; padding: 7mm 10mm 5mm;
+          {% elif header == 'band-tint' %}background: {{ tint }}; padding: 6mm 10mm 4mm;
+          {% else %}padding: 0 0 3mm;{% endif %}
+          {% if header != 'none' %}margin: -9mm -13mm 4mm;{% endif %} }
+  .head-inner { display: flex; align-items: center; gap: 4mm;
+                {% if photo_mode == 'overlay' %}position: relative; min-height: {{ photo_mm + 2 }}mm;
+                {% elif name_align == 'center' %}flex-direction: column; justify-content: center; text-align: center;
+                {% endif %} }
+  .photo { width: {{ photo_mm }}mm; height: {{ photo_mm }}mm; object-fit: cover; flex-shrink: 0;
+           {% if photo_shape == 'circle' %}border-radius: 50%;
+           {% elif photo_shape == 'rounded' %}border-radius: 2mm;
+           {% else %}border-radius: 0;{% endif %}
+           {% if photo_mode == 'overlay' %}position: absolute; top: 0; left: 0;{% endif %} }
+  .head-text { {% if photo_mode == 'overlay' %}padding-left: {{ photo_mm + 4 }}mm;{% endif %} }
+  .name { font-size: {{ name_pt }}pt; font-weight: {{ name_weight }}; color: {{ name_color }};
+          text-align: {{ name_align }}; }
+  .headline { font-size: 10pt; font-weight: 500; margin-top: 0.8mm;
+              color: {{ name_color }}; opacity: {% if header != 'none' %}0.92{% else %}0.85{% endif %};
+              text-align: {{ name_align }}; }
+  .contact { font-size: 8.6pt; margin-top: 1.6mm; text-align: {{ header_align }};
+             color: {% if header == 'band' %}#fff{% else %}#444{% endif %}; opacity: 0.95; }
+  .contact a { color: inherit; margin: 0 1mm; }
+
+  /* ── Titres de section ── */
+  h2 { margin: 3mm 0 1.3mm; font-size: 10.3pt;
+       {% if title_style == 'plain' %}
+         color: {{ accent }}; font-weight: 600;
+       {% elif title_style == 'upper' %}
+         color: {{ accent }}; font-weight: 600; text-transform: uppercase; font-size: 9.4pt; letter-spacing: 0.4pt;
+       {% elif title_style == 'upper-border' %}
+         color: {{ accent }}; font-weight: 600; text-transform: uppercase; font-size: 9.4pt; letter-spacing: 0.4pt;
+         border-bottom: 0.8pt solid {{ accent }}; padding-bottom: 0.6mm;
+       {% elif title_style == 'thick-border' %}
+         color: #111; font-weight: 800; text-transform: uppercase; font-size: 9.6pt; letter-spacing: 0.4pt;
+         border-bottom: 1.4pt solid {{ accent }}; padding-bottom: 0.8mm;
+       {% elif title_style == 'bar' %}
+         background: {{ accent }}; color: #fff; font-weight: 600; text-transform: uppercase;
+         font-size: 9.4pt; padding: 1.2mm 2.5mm; letter-spacing: 0.4pt;
+       {% elif title_style == 'bar-dark' %}
+         background: #111; color: #fff; font-weight: 600; text-transform: uppercase;
+         font-size: 9.4pt; padding: 1.2mm 2.5mm; letter-spacing: 0.4pt;
+       {% endif %} }
+  h2:first-of-type { margin-top: 0; }
+
+  .row { display: flex; justify-content: space-between; margin-top: 1.6mm; }
+  .org { font-weight: bold; font-size: 9.7pt; }
+  .dates { font-weight: bold; font-size: 9pt; white-space: nowrap; }
+  .row2 { display: flex; justify-content: space-between; }
+  .role, .loc { font-style: italic; font-size: 9.2pt; color: #333; }
+  ul { margin: 0.4mm 0 0 4.3mm; }
+  li { margin-bottom: 0.5mm; }
+  .tech { font-style: italic; margin-top: 0.2mm; }
+  .projname { font-weight: bold; }
+  .skill b { font-weight: bold; color: {{ accent }}; }
+  .skill { margin-bottom: 0.7mm; }
+  .profile { text-align: justify; }
+</style>
+</head>
+<body>
+
+  <div class="head">
+    <div class="head-inner">
+      {% if show_photo and photo_url %}<img class="photo" src="{{ photo_url }}" alt="">{% endif %}
+      <div class="head-text">
+        <div class="name">{{ identity.name }}</div>
+        <div class="headline">{{ headline }}</div>
+      </div>
+    </div>
+    <div class="contact">
+      {{ phone }} · {{ address }} ·
+      <a href="mailto:{{ identity.email }}">{{ identity.email }}</a> ·
+      <a href="https://{{ identity.linkedin }}">{{ identity.linkedin }}</a> ·
+      <a href="https://{{ identity.github }}">{{ identity.github }}</a>
+    </div>
+  </div>
+
+  <h2>{{ T.profile }}</h2>
+  <p class="profile">{{ profile_text }}</p>
+
+  <h2>{{ T.experience }}</h2>
+  {% for e in experiences %}
+    <div class="row"><span class="org">{{ e.org }}</span><span class="dates">{{ e.dates }}</span></div>
+    <div class="row2"><span class="role">{{ e.role }}</span><span class="loc">{{ e.location }}</span></div>
+    <ul>{% for b in e.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+  {% endfor %}
+
+  <h2>{{ T.projects }}</h2>
+  {% for p in projects %}
+    <div class="row"><span><span class="projname">{{ p.name }}</span> — {{ p.desc }}</span></div>
+    <div class="tech">{{ T.tech }}{{ p.tech }}</div>
+    <ul>{% for b in p.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+  {% endfor %}
+
+  <h2>{{ T.education }}</h2>
+  {% for ed in education %}
+    <div class="row"><span class="org">{{ ed.degree }}</span><span class="dates">{{ ed.dates }}</span></div>
+    <div class="row2"><span class="role">{{ ed.school }}</span><span class="loc">{{ ed.location }}</span></div>
+  {% endfor %}
+
+  <h2>{{ T.skills }}</h2>
+  {% for s in skills %}
+    <div class="skill"><b>{{ s.label }}{{ colon }}</b> {{ s.content }}</div>
+  {% endfor %}
+  <div class="skill"><b>{{ T.certifications }}{{ colon }}</b> {{ certifications }}</div>
+  {% if soft_skills %}<div class="skill"><b>{{ T.soft }}{{ colon }}</b> {{ soft_skills }}</div>{% endif %}
+  <div class="skill"><b>{{ T.languages }}{{ colon }}</b> {{ languages }}</div>
+  {% if interests %}<div class="skill"><b>{{ T.interests }}{{ colon }}</b> {{ interests }}</div>{% endif %}
+
+</body>
+</html>

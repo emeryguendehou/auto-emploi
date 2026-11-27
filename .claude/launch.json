@@ -6,6 +6,12 @@
       "runtimeExecutable": "poetry",
       "runtimeArgs": ["run", "uvicorn", "dashboard.app:app", "--port", "9090"],
       "port": 9090
+    },
+    {
+      "name": "frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "dashboard/frontend", "run", "dev"],
+      "port": 5173
     }
   ]
 }

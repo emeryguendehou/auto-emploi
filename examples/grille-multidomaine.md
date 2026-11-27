@@ -1,0 +1,7 @@
+Évalue chaque annonce à partir des métiers, compétences et contraintes du profil fourni. Accepte tous les domaines demandés par cette personne. Utilise uniquement les éléments présents dans la fiche et le profil.
+
+Écarte une offre avec un score de zéro si un critère impératif est explicitement incompatible, par exemple un contrat de vingt-quatre mois pour une personne disponible douze mois au maximum. Si une information manque, indique précisément la question à poser et garde la candidature à examiner.
+
+Pour les offres compatibles, attribue jusqu’à 40 points pour les missions déjà exercées ou transférables, 25 pour les compétences attestées, 20 pour l’adéquation du niveau d’expérience et 15 pour les conditions de travail. Justifie le score par une mission de l’annonce et un fait du CV. Pour un poste logistique, une expérience d’inventaire sur WMS peut étayer l’adéquation. Pour la communication, cite une réalisation rédactionnelle ou un calendrier éditorial si le profil en mentionne.
+
+Choisis la catégorie métier dans la liste fournie. Pour le champ technique orientation, utilise Cyber, IA, Cyber+IA ou Autre. La logistique et la communication ont l’orientation Autre et leur propre catégorie lorsqu’elle est configurée. Évalue aussi les quatre axes demandés sur 100. En l’absence de salaire chiffré, indique « Non précisé » et zéro pour la note de rémunération. Réponds avec le JSON complet demandé.

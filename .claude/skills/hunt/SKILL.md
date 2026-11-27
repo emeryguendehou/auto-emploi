@@ -40,8 +40,7 @@ de contrat, et le **seuil de score** retenu (ex. ≥ 60). Réglable via le dashb
 (contrat, expérience, géo) — écarte le hors-cible **sans coût LLM**.
 
 ### 4. Scorer
-`--phase process --limit N`. Le routeur LLM tourne sur les providers gratuits (Groq →
-NVIDIA → Gemini → OpenRouter). Surveiller la consommation (pages **Overview** / **Quotas**).
+`--phase process --limit N`. Le scoring utilise Gemini en mode direct ou les routes configurées dans OmniRoute. Surveiller la consommation (pages **Overview** / **Quotas**).
 Si les modèles gratuits saturent ou notent de façon incohérente, **le dire** : le scoring
 peut être repris/complété, il ne faut pas présenter un tri douteux comme fiable.
 

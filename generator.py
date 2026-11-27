@@ -6,8 +6,7 @@ from pathlib import Path
 from datetime import datetime
 from typing import Dict, Any, Optional
 
-import litellm
-from litellm import acompletion
+import llm_client
 from docx import Document
 from docx.shared import Pt, Inches
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -132,45 +131,19 @@ async def extract_text_from_pdf(pdf_path: Path) -> str:
     return "\n\n".join(text_parts)
 
 
-def _api_key_for(model: str) -> Optional[str]:
-    """Résout la clé API à passer à litellm selon le préfixe du modèle."""
-    prefixes = {
-        "openrouter/": "OPENROUTER_API_KEY",
-        "gemini/": "GEMINI_API_KEY_1",
-        "groq/": "GROQ_API_KEY_1",
-        "nvidia_nim/": "NVIDIA_NIM_API_KEY",
-        "cerebras/": "CEREBRAS_API_KEY",
-        "mistral/": "MISTRAL_API_KEY",
-    }
-    for pref, env in prefixes.items():
-        if model.startswith(pref):
-            return os.getenv(env)
-    return None
-
-
 async def _generate_markdown(system: str, prompt: str, max_tokens: int = 6000) -> Optional[str]:
-    """Essaie le modèle de raisonnement primaire puis le fallback (config).
-    Nettoie le raisonnement (<think>...</think>) et renvoie le Markdown final."""
-    models = [config.GENERATOR_PRIMARY_MODEL, config.GENERATOR_FALLBACK_MODEL]
-    for model in models:
-        try:
-            response = await acompletion(
-                model=model,
-                api_key=_api_key_for(model),
-                messages=[
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": prompt},
-                ],
-                max_tokens=max_tokens,
-            )
-            content = utils.strip_reasoning(response.choices[0].message.content)
-            if content:
-                return content
-            logger.warning(f"Génération: réponse vide ({model}), essai suivant")
-        except Exception as e:
-            logger.warning(f"Génération échouée ({model}): {e}")
-    logger.error("Génération: tous les modèles ont échoué")
-    return None
+    try:
+        reply = await llm_client.acomplete(
+            "lettre",
+            [{"role": "system", "content": system + " N'invente aucun fait, compétence ou expérience."},
+             {"role": "user", "content": prompt}],
+            max_tokens=max_tokens, temperature=0.3,
+            validator=lambda text: len(utils.strip_reasoning(text)) >= 100,
+        )
+        return utils.strip_reasoning(reply.text)
+    except llm_client.LLMUnavailable as exc:
+        logger.warning("%s", exc)
+        return None
 
 
 async def generate_cv_content(
@@ -181,7 +154,7 @@ async def generate_cv_content(
     prompt = PROMPT_CV.format(
         titre=job.get("titre", ""),
         entreprise=job.get("entreprise", ""),
-        description=(job.get("description", "") or "Non fournie")[:4000],
+        description=(job.get("description", "") or "Non fournie"),
         cv_base=cv_base,  # CV complet (plus de troncature)
     )
     return await _generate_markdown(
@@ -200,7 +173,7 @@ async def generate_lm_content(
     prompt = PROMPT_LM.format(
         titre=job.get("titre", ""),
         entreprise=job.get("entreprise", ""),
-        description=(job.get("description", "") or "Non fournie")[:4000],
+        description=(job.get("description", "") or "Non fournie"),
         cv_base=cv_base,       # CV complet
         lm_base=lm_base[:1500],
     )
@@ -267,6 +240,74 @@ def create_docx_from_markdown(md_text: str, output_path: Path) -> bool:
     return True
 
 
+_LM_HTML_TEMPLATE = """<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+  @page {{ size: A4; margin: 2.2cm 2.4cm; }}
+  body {{ font-family: Georgia, 'Times New Roman', serif; font-size: 11.5pt;
+          line-height: 1.5; color: #1a1a1a; }}
+  h1 {{ font-size: 15pt; text-align: center; margin: 0 0 4pt; }}
+  h2 {{ font-size: 12pt; margin: 14pt 0 4pt; }}
+  p {{ margin: 0 0 9pt; text-align: justify; }}
+  ul {{ margin: 0 0 9pt; padding-left: 18pt; }}
+  li {{ margin-bottom: 4pt; }}
+  strong {{ font-weight: 700; }}
+</style></head><body>
+{body}
+</body></html>"""
+
+
+def create_pdf_from_markdown(md_text: str, output_path: Path) -> bool:
+    """Rend la lettre (Markdown) en PDF via le même moteur que les CV (cvgen.pdf_engine)."""
+    import html as html_lib
+    from cvgen.pdf_engine import write_pdf
+
+    parts = []
+    in_list = False
+    for raw_line in md_text.split("\n"):
+        line = raw_line.strip()
+        if not line:
+            if in_list:
+                parts.append("</ul>")
+                in_list = False
+            continue
+
+        if line.startswith("# "):
+            if in_list:
+                parts.append("</ul>")
+                in_list = False
+            parts.append(f"<h1>{html_lib.escape(line[2:])}</h1>")
+        elif line.startswith("## "):
+            if in_list:
+                parts.append("</ul>")
+                in_list = False
+            parts.append(f"<h2>{html_lib.escape(line[3:])}</h2>")
+        elif line.startswith("- "):
+            if not in_list:
+                parts.append("<ul>")
+                in_list = True
+            parts.append(f"<li>{_inline_md_to_html(line[2:])}</li>")
+        else:
+            if in_list:
+                parts.append("</ul>")
+                in_list = False
+            parts.append(f"<p>{_inline_md_to_html(line)}</p>")
+    if in_list:
+        parts.append("</ul>")
+
+    html = _LM_HTML_TEMPLATE.format(body="\n".join(parts))
+    write_pdf(html, output_path)
+    logger.info(f"PDF saved: {output_path}")
+    return True
+
+
+def _inline_md_to_html(text: str) -> str:
+    """Échappe le HTML puis ré-applique **gras** en <strong>."""
+    import html as html_lib
+    import re
+    escaped = html_lib.escape(text)
+    return re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escaped)
+
+
 async def generate_for_job(job: Dict[str, Any]) -> Optional[Dict[str, Path]]:
     """CV ciblé via le module cvgen (sélection déterministe, PDF 1 page).
     La lettre de motivation garde l'ancien circuit LLM->DOCX (non prioritaire) ;
@@ -291,18 +332,26 @@ async def generate_for_job(job: Dict[str, Any]) -> Optional[Dict[str, Path]]:
         logger.error(f"Failed to generate CV for {entreprise}: {e}")
         return None
 
+    # Nom de base unique par offre (une entreprise peut publier plusieurs postes
+    # le même jour dans le même output_dir : un nom fixe écraserait silencieusement
+    # les notes/LM des offres précédentes).
+    cv_stem = Path(cv_path).stem
+
     # --- Note d'analyse d'écarts offre <-> CV (LLM, best-effort) ---
     try:
         from cvgen.gap_analysis import write_gap_notes
-        notes = write_gap_notes(job, html_path, output_dir)
+        notes = await asyncio.to_thread(
+            write_gap_notes, job, html_path, output_dir, filename=f"{cv_stem}_notes.md")
         if notes:
             logger.info(f"Notes d'analyse : {notes}")
     except Exception as e:
         logger.warning(f"Analyse d'écarts non générée pour {entreprise}: {e}")
 
     # --- Lettre de motivation : ancien circuit, best-effort ---
+    # Livrable = PDF (même moteur que le CV) ; le DOCX est gardé en bonus éditable.
     lm_ok = False
-    lm_path = output_dir / "lm_personnalisee.docx"
+    lm_pdf_path = output_dir / f"{cv_stem}_LM.pdf"
+    lm_docx_path = output_dir / f"{cv_stem}_LM.docx"
     try:
         base_files = await read_base_files()
         if base_files.get("cv"):
@@ -310,14 +359,15 @@ async def generate_for_job(job: Dict[str, Any]) -> Optional[Dict[str, Path]]:
                 job, base_files.get("cv", ""), base_files.get("lm", "")
             )
             if lm_content:
-                create_docx_from_markdown(lm_content, lm_path)
+                create_pdf_from_markdown(lm_content, lm_pdf_path)
+                create_docx_from_markdown(lm_content, lm_docx_path)
                 lm_ok = True
     except Exception as e:
         logger.warning(f"LM non générée pour {entreprise}: {e}")
 
     return {
         "cv": cv_path,
-        "lm": lm_path if lm_ok else None,
+        "lm": lm_pdf_path if lm_ok else None,
         "dir": output_dir,
     }
 

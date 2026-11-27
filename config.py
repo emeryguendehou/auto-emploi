@@ -13,22 +13,50 @@ GENERATED_DIR.mkdir(parents=True, exist_ok=True)
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
 
 KEYWORDS = [
-    "Cybersécurité GRC",
-    "Gouvernance Risques Conformité",
-    "IAM Engineer",
-    "Cloud Security Engineer",
-    "Application Security Engineer",
+    # GRC interne (grandes entreprises, fintech, industrie, télécoms)
+    "Analyste GRC",
+    "Cyber GRC Analyst",
+    "Chargé de gouvernance SSI",
+    "Cyber Governance Officer",
+    # Risques informatiques (banques, assurances, services de paiement)
+    "Analyste risques IT",
+    "IT Risk Analyst",
+    "ICT Risk Analyst",
+    "Security Risk Officer",
+    # Contrôle permanent (banques, assurances, mutuelles)
+    "Contrôleur permanent IT",
+    "Contrôleur interne IT",
+    "Analyste risques et contrôle IT",
+    # Audit (banques, assurances, grands groupes)
+    "Auditeur SI junior",
+    "Auditeur IT junior",
+    "Auditeur interne cybersécurité",
+    # Conformité cyber (secteurs réglementés)
+    "Chargé de conformité SSI",
+    "Analyste conformité cyber",
+    "DORA Analyst",
+    "NIS2 Analyst",
+    # Risques fournisseurs (banques, industrie, SaaS)
+    "Third-Party Risk Analyst",
+    "Vendor Security Analyst",
+    "TPRM Analyst",
+    # Sécurité des projets (secteur public, industrie, grandes DSI)
+    "Security by Design Analyst",
+    "Chargé d'homologation",
+    "AMOA sécurité SSI",
+    # Résilience (banque, assurance, transport, énergie)
+    "Analyste résilience opérationnelle",
+    "PCA/PRA junior",
+    "Cyber Resilience Analyst",
+    # IA — mots-clés complémentaires pour les recherches techniques
     "AI Security Engineer",
-    "LLM Security",
     "AI Governance",
-    "AI Engineer",
-    "Prompt Engineer",
-    "Développeur Python IA",
 ]
 
 JOB_TYPES = [
     "cdi",
     "cdd",
+    "alternance",
 ]
 
 # Sources de scraping activables/desactivables sans toucher au code.
@@ -137,10 +165,10 @@ SEARCH_LOCATIONS = [
 # restent. On filtre ici pour ne jamais toucher aux geoId de SEARCH_LOCATIONS.
 SCRAPE_ZONES_ENABLED = {
     "France": True,
-    "Canada": True,
+    "Canada": False,
     "Europe (remote)": False,
-    "Royaume-Uni": True,
-    "Suisse": True,
+    "Royaume-Uni": False,
+    "Suisse": False,
 }
 
 # Alias acceptés par l'override CLI `--zones` (insensible casse/accents).
@@ -195,15 +223,8 @@ RANKING_WEIGHTS = {
     "evolution": 0.10,     # perspectives d'évolution
 }
 
-# Generation CV/lettre de motivation (phase --phase generate).
-# La redaction demande du RAISONNEMENT (choisir les experiences pertinentes,
-# adapter a l'offre) -> modele de raisonnement generaliste en primaire
-# (DeepSeek V4 pro via NVIDIA NIM, gratuit), Gemini 2.5 Flash en secours.
-# Editable : ex. "openrouter/deepseek/deepseek-r1:free" ou "gemini/gemini-2.5-pro".
-# Necessite NVIDIA_NIM_API_KEY dans .env (sinon bascule sur le fallback Gemini).
+# Seuil de génération ; modèles et secours gérés par llm_client / OmniRoute.
 SCORE_GENERATE = 80
-GENERATOR_PRIMARY_MODEL = "nvidia_nim/deepseek-ai/deepseek-v4-pro"
-GENERATOR_FALLBACK_MODEL = "gemini/gemini-2.5-flash"
 
 SCHEDULE_ENABLED = False  # Set True for automatic daily runs
 SCHEDULE_HOUR = 9
@@ -221,23 +242,14 @@ LINKEDIN_MAX_PAGES = 1
 INDEED_MAX_PAGES = 3
 WTTJ_MAX_PAGES = 3
 
-# groq_r1 (gpt-oss-120b) retiré : ce modèle de raisonnement dépasse le budget de
-# tokens avant de finir son JSON (erreurs "json_validate_failed"). On garde les
-# modèles fiables. Réactivable plus tard avec un max_tokens plus élevé si besoin.
-GROQ_ROTATION = ["groq_70b", "groq_70b_2", "groq_qwq"]
-
 LLM_LOG_ENABLED = True
 LLM_LOG_DIR = LOGS_DIR / "llm"
 
 NOTION_DB_ID = os.getenv("NOTION_DB_ID", "")
 NOTION_API_KEY = os.getenv("NOTION_API_KEY", "")
 
-# Clés Gemini : remplis-en autant que tu veux dans .env (GEMINI_API_KEY_1..N).
-# Les slots sans clé sont AUTOMATIQUEMENT ignorés (aucun essai gaspillé).
-# Gemini 2.5 Flash Lite est gratuit (palier Google AI Studio). Monte GEMINI_KEYS_COUNT
-# pour prévoir plus de slots ; ajoute juste les variables correspondantes dans .env.
-# daily_limit = 20 : limite REELLE du free tier flash-lite (constatee via 429
-# "limit: 20" le 06/07/2026) ; 1000 faisait gaspiller des tentatives au routeur.
+# Mode direct uniquement : plafonds locaux conservateurs, distincts des quotas Google.
+# Plusieurs clés d’un même projet partagent le quota réel côté fournisseur.
 GEMINI_KEYS_COUNT = 7
 _GEMINI_QUOTAS = {
     f"gemini_{i}": {
@@ -249,133 +261,9 @@ _GEMINI_QUOTAS = {
     for i in range(1, GEMINI_KEYS_COUNT + 1)
 }
 
-LLM_QUOTAS = {
-    # Compte Groq 1
-    "groq_qwq": {
-        "model": "groq/qwen/qwen3-32b",
-        "api_key_env": "GROQ_API_KEY_1",
-        "daily_limit": 1000,
-        "tpm_limit": 6000,
-        "delay_seconds": 15,
-        "pause_every": 20,
-        "pause_duration": 60,
-    },
-    "groq_70b": {
-        "model": "groq/llama-3.3-70b-versatile",
-        "api_key_env": "GROQ_API_KEY_1",
-        "daily_limit": 1000,
-        "tpm_limit": 6000,
-        "delay_seconds": 15,
-        "pause_every": 20,
-        "pause_duration": 60,
-    },
-    # Compte Groq 2
-    "groq_70b_2": {
-        "model": "groq/llama-3.3-70b-versatile",
-        "api_key_env": "GROQ_API_KEY_2",
-        "daily_limit": 1000,
-        "tpm_limit": 6000,
-        "delay_seconds": 15,
-        "pause_every": 20,
-        "pause_duration": 60,
-    },
-    "groq_r1": {
-        "model": "groq/openai/gpt-oss-120b",
-        "api_key_env": "GROQ_API_KEY_2",
-        "daily_limit": 1000,
-        "tpm_limit": 6000,
-        "delay_seconds": 15,
-        "pause_every": 20,
-        "pause_duration": 60,
-    },
-    # NVIDIA NIM (build.nvidia.com) : gratuit, ~40 req/min, pas de plafond
-    # journalier — fallback prioritaire quand Groq est épuisé (TPD), car les
-    # clés Gemini free tier sont plafonnées à ~20 requêtes/jour chacune.
-    "nvidia_llama": {
-        "model": "nvidia_nim/meta/llama-3.3-70b-instruct",
-        "api_key_env": "NVIDIA_NIM_API_KEY",
-        "daily_limit": 100000,
-        "delay_seconds": 2,
-    },
-    # Fallbacks Gemini (mêmes clés que LLM_QUOTAS)
-    **_GEMINI_QUOTAS,
-    "openrouter_gpt": {
-        "model": "openrouter/openai/gpt-oss-120b",
-        "api_key_env": "OPENROUTER_API_KEY",
-        "daily_limit": 40,
-        "delay_seconds": 90,
-    },
-    "openrouter_nemotron": {
-        "model": "openrouter/nvidia/nemotron-3-super-120b-a12b",
-        "api_key_env": "OPENROUTER_API_KEY",
-        "daily_limit": 40,
-        "delay_seconds": 90,
-    },
-}
+LLM_QUOTAS = {**_GEMINI_QUOTAS}
 
-DEFAULT_LLM_QUOTAS = {
-    # Compte Groq 1
-    "groq_qwq": {
-        "model": "groq/qwen/qwen3-32b",
-        "api_key_env": "GROQ_API_KEY_1",
-        "daily_limit": 1000,
-        "tpm_limit": 6000,
-        "delay_seconds": 15,
-        "pause_every": 20,
-        "pause_duration": 60,
-    },
-    "groq_70b": {
-        "model": "groq/llama-3.3-70b-versatile",
-        "api_key_env": "GROQ_API_KEY_1",
-        "daily_limit": 1000,
-        "tpm_limit": 6000,
-        "delay_seconds": 15,
-        "pause_every": 20,
-        "pause_duration": 60,
-    },
-    # Compte Groq 2
-    "groq_70b_2": {
-        "model": "groq/llama-3.3-70b-versatile",
-        "api_key_env": "GROQ_API_KEY_2",
-        "daily_limit": 1000,
-        "tpm_limit": 6000,
-        "delay_seconds": 15,
-        "pause_every": 20,
-        "pause_duration": 60,
-    },
-    "groq_r1": {
-        "model": "groq/openai/gpt-oss-120b",
-        "api_key_env": "GROQ_API_KEY_2",
-        "daily_limit": 1000,
-        "tpm_limit": 6000,
-        "delay_seconds": 15,
-        "pause_every": 20,
-        "pause_duration": 60,
-    },
-    # NVIDIA NIM (build.nvidia.com) : gratuit, ~40 req/min, pas de plafond
-    # journalier — fallback prioritaire quand Groq est épuisé (TPD), car les
-    # clés Gemini free tier sont plafonnées à ~20 requêtes/jour chacune.
-    "nvidia_llama": {
-        "model": "nvidia_nim/meta/llama-3.3-70b-instruct",
-        "api_key_env": "NVIDIA_NIM_API_KEY",
-        "daily_limit": 100000,
-        "delay_seconds": 2,
-    },
-    # Fallbacks Gemini (mêmes clés que LLM_QUOTAS)
-    **_GEMINI_QUOTAS,
-    "openrouter_gpt": {
-        "model": "openrouter/openai/gpt-oss-120b",
-        "api_key_env": "OPENROUTER_API_KEY",
-        "daily_limit": 40,
-        "delay_seconds": 90,
-    },
-    "openrouter_nemotron": {
-        "model": "openrouter/nvidia/nemotron-3-super-120b-a12b",
-        "api_key_env": "OPENROUTER_API_KEY",
-        "daily_limit": 40,
-        "delay_seconds": 90,
-    },
-}
+DEFAULT_LLM_QUOTAS = {**_GEMINI_QUOTAS}
 
 # Liste VOLONTAIREMENT MINIMALE. Pour une recherche cyber/IA, presque tout terme
 # technique peut être pertinent (ex. "SAP security", "PeopleSoft IAM",
@@ -412,8 +300,6 @@ TITLE_EXCLUSION_LIST = [
     r"security\s+(?:supervisor|guard)",
     r"agent\w*\s+de\s+s(?:é|e)curit(?:é|e)",
     r"s(?:û|u)ret(?:é|e)",
-    r"contr(?:ô|o)le\s+interne",
-    r"contr(?:ô|o)leur\w*\s+interne",
     r"audit\w*\s+(?:financier|comptable)",
     r"auditeur.*?financ",
     r"analystes?\s+r(?:é|e)solution",
@@ -424,8 +310,6 @@ TITLE_EXCLUSION_LIST = [
     r"prudentiel",
     # Ajouts après audit manuel du 06/07/2026 (66 faux positifs purgés)
     r"charg(?:é|e)\S*\s+d.affaires",
-    r"\binternal audit",
-    r"auditeur\w*\s+interne",
     r"directeur\w*\s+de\s+l.audit",
     r"\bmlro\b",
     r"money laundering",
@@ -496,11 +380,6 @@ PREFILTER_ENABLED = True
 PREFILTER_CONTRACT_TERMS = [
     r"hourly contract",
     r"per hour",
-    # 23/07/2026 — les agences de placement (Pacer, Astra-North, Apptoza...)
-    # remontaient en tête de shortlist Montréal avec des taux horaires que
-    # « per hour » ne matchait pas : « 63-65 CAD/h », « CAD 55-60/hour Inc ».
-    # Marqueurs sans ambiguïté d'une mission (ni CDI ni CDD). « contract » seul
-    # n'est PAS listé : au Québec un « 12-month contract » est un CDD, accepté.
     r"\bhourly\b",
     r"\bper hr\b",
     r"/\s*(?:hr|hour)\b",
@@ -520,7 +399,7 @@ PREFILTER_CONTRACT_TERMS = [
 
 # Expérience minimale : une exigence STRICTEMENT supérieure à N ans élimine.
 # Mettre une valeur haute (ex. 99) désactive ce contrôle.
-PREFILTER_MAX_EXP_YEARS = 3
+PREFILTER_MAX_EXP_YEARS = 99
 
 # Zones considérées « locales » (tenables en télétravail depuis la France sans
 # remote mondial) : exemptées du filtre géo strict ci-dessous. La France et
