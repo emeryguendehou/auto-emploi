@@ -3,7 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutGrid, FileText, KeySquare, Briefcase, MessageSquareText,
   UserRound, Gauge, Play, Bot, Zap, Send, Ban, Globe, Filter, BookOpen, IdCard,
-  Building2,
+  Building2, Palette,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { fetchNotifications } from '../api/api';
@@ -33,6 +33,7 @@ const SECTIONS: Section[] = [
       { to: '/company-exclusions', label: 'Exclusions entreprises', icon: Building2 },
       { to: '/prompts', label: 'Prompts', icon: MessageSquareText },
       { to: '/profile-master', label: 'Mon CV', icon: IdCard },
+      { to: '/cv-templates', label: 'Modèles CV', icon: Palette },
       { to: '/criteria', label: 'Profil candidat', icon: UserRound },
       { to: '/quotas', label: 'Quotas LLM', icon: Gauge },
     ],

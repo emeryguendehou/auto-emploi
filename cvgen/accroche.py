@@ -32,11 +32,7 @@ SYSTEM_PROMPT = {
     ),
 }
 
-# Rotation dynamique sur toutes les clés GROQ/GEMINI du .env.
-try:
-    from .llm_rotation import candidates
-except ImportError:
-    from llm_rotation import candidates
+import llm_client
 
 MAX_WORDS = 45  # marge au-delà des 35 demandés ; sinon on rejette
 
@@ -57,11 +53,6 @@ def _clean(text: str) -> str:
 def llm_accroche(offer: dict, lang: str, profile_base: str = "") -> str:
     """Accroche LLM (35 mots max) ou fallback statique. Signature compatible
     avec le paramètre `hook` de build_cv (offer, lang)."""
-    try:
-        from litellm import completion
-    except ImportError:
-        return _fallback(offer, lang)
-
     user = (
         f"PROFIL DU CANDIDAT (source de vérité, ne rien ajouter au-delà) :\n"
         f"{profile_base or offer.get('_profile_base', '')}\n\n"
@@ -71,21 +62,15 @@ def llm_accroche(offer: dict, lang: str, profile_base: str = "") -> str:
         f"- Extrait : {(offer.get('description') or '')[:800]}"
     )
 
-    for model, api_key in candidates():
-        try:
-            resp = completion(
-                model=model,
-                api_key=api_key,
-                messages=[
-                    {"role": "system", "content": SYSTEM_PROMPT.get(lang, SYSTEM_PROMPT["en"])},
-                    {"role": "user", "content": user},
-                ],
-                max_tokens=120,
-                temperature=0.3,
-            )
-            text = _clean(resp.choices[0].message.content)
-            if text and len(text.split()) <= MAX_WORDS and "\n" not in text:
-                return text
-        except Exception:
-            continue
-    return _fallback(offer, lang)
+    try:
+        reply = llm_client.complete(
+            "accroche",
+            [{"role": "system", "content": SYSTEM_PROMPT.get(lang, SYSTEM_PROMPT["en"])},
+             {"role": "user", "content": user}],
+            max_tokens=160, temperature=0.3,
+            validator=lambda text: bool(text.strip()) and len(text.split()) <= MAX_WORDS
+                and "\n" not in text.strip(),
+        )
+        return _clean(reply.text)
+    except llm_client.LLMUnavailable:
+        return _fallback(offer, lang)

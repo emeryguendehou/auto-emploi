@@ -3,14 +3,16 @@
 <head>
 <meta charset="utf-8">
 <style>
-  @page { size: A4; margin: 9mm 13mm; }
+  @page { size: {{ page_size }}; margin: 9mm 13mm; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: "Carlito", "Calibri", "Helvetica Neue", Arial, sans-serif;
-         font-size: 9.4pt; line-height: 1.2; color: #000; }
+  body { font-family: {{ font_family }}; font-size: 9.4pt; line-height: 1.2; color: #000; }
+  .head-with-photo { display: flex; align-items: center; gap: 3.5mm; justify-content: center; }
+  .photo { width: 17mm; height: 17mm; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+  .head-text { text-align: center; }
   .name { text-align: center; font-size: 17pt; font-weight: bold; }
   .headline { text-align: center; font-size: 10.8pt; font-weight: bold; margin-top: 1mm; }
   .contact { text-align: center; font-size: 8.8pt; color: #444; margin: 1mm 0 2mm; }
-  h2 { font-size: 10.4pt; font-weight: bold; border-bottom: 0.7pt solid #000;
+  h2 { font-size: 10.4pt; font-weight: bold; border-bottom: 0.7pt solid {{ accent }};
        padding-bottom: 0.5mm; margin: 2.2mm 0 1.2mm; }
   .row { display: flex; justify-content: space-between; margin-top: 1.6mm; }
   .org { font-weight: bold; font-size: 9.8pt; }
@@ -30,8 +32,18 @@
 </head>
 <body>
 
+  {% if show_photo and photo_url %}
+  <div class="head-with-photo">
+    <img class="photo" src="{{ photo_url }}" alt="">
+    <div class="head-text">
+      <div class="name">{{ identity.name }}</div>
+      <div class="headline">{{ headline }}</div>
+    </div>
+  </div>
+  {% else %}
   <div class="name">{{ identity.name }}</div>
   <div class="headline">{{ headline }}</div>
+  {% endif %}
   <div class="contact">
     {{ phone }} | {{ address }} |
     <a href="mailto:{{ identity.email }}">{{ identity.email }}</a> |

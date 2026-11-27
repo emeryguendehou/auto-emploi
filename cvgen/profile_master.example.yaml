@@ -18,6 +18,10 @@ identity:
     ca: "Adresse complète, Ville, Province, Canada"
   linkedin: "linkedin.com/in/exemple"
   github: "github.com/exemple"
+  # Photo optionnelle (chemin relatif à la racine du projet). Non affichée
+  # par défaut sur aucun CV (voir country_rules.yaml: show_photo) — se
+  # renseigne depuis le dashboard (page "Mon CV") ou à la main ici.
+  # photo: "data/identity_photo.jpg"
 
 # Phrases de profil de base (l'accroche spécifique à l'offre est
 # générée par le LLM et AJOUTÉE à la suite, jamais à la place).

@@ -9,9 +9,19 @@
 2. **SÉLECTION** (`generate_cv.py`) — les mots-clés de l'offre sont convertis
    en poids de tags (`KEYWORD_TO_TAGS`), puis chaque bullet/projet/groupe de
    compétences est scoré. On garde les meilleurs, on réordonne.
-3. **RENDU** (`country_rules.yaml` + `template_cv.html`) — un seul gabarit
-   visuel (style une colonne compatible ATS), des conventions par pays
-   (langue, adresse/téléphone, hobbies ou non, vocabulaire de contrat).
+3. **RENDU** (`country_rules.yaml` + `template_options.py` + `city_templates.py`
+   + `templates/*.html`) — 28 gabarits visuels : `classic` (l'ancien gabarit
+   unique, inchangé) + 27 gabarits nommés par ville, reproduits d'après une
+   inspection réelle du catalogue JobLeads (resume-builder) — couleurs,
+   police des titres, forme de photo, disposition, extraites du DOM et des
+   styles calculés, pas devinées depuis des vignettes. Chaque ville pilote
+   `templates/single.html` (une colonne) ou `templates/sidebar.html` (deux
+   colonnes) via un profil de style dans `city_templates.py:CITY_TEMPLATES`.
+   Couleur, police et format papier (A4/Lettre US) restent des réglages
+   ORTHOGONAUX au gabarit (comme chez JobLeads) : une couleur explicite
+   remplace la couleur native de la ville ; "default" la conserve.
+   `classic` + couleur "default" + police "classic" reproduit exactement
+   l'ancien gabarit unique. Photo optionnelle, désactivée par défaut partout.
 
 ## Usage
 

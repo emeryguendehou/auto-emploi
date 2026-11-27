@@ -2,10 +2,13 @@ import { useState, useEffect, useCallback } from 'react';
 import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { Save, Plus, Trash2, UploadCloud, FileText } from 'lucide-react';
+import { Save, Plus, Trash2, UploadCloud, FileText, ImagePlus } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
 import Toast from '../components/Toast';
-import { fetchProfileMaster, saveProfileMaster, type ProfileMaster as PM } from '../api/api';
+import {
+  fetchProfileMaster, saveProfileMaster, uploadProfilePhoto, deleteProfilePhoto, profilePhotoUrl,
+  type ProfileMaster as PM,
+} from '../api/api';
 
 /* ── petits composants réutilisables ── */
 
@@ -117,6 +120,7 @@ export default function ProfileMaster() {
   const [toast, setToast] = useState<string | null>(null);
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [saving, setSaving] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
 
   useEffect(() => {
     fetchProfileMaster().then(d => setP(d.profile)).catch(() => {
@@ -133,6 +137,40 @@ export default function ProfileMaster() {
       return c;
     });
   }, []);
+
+  const onPhotoChange = useCallback(async (file: File) => {
+    setPhotoBusy(true);
+    try {
+      const r = await uploadProfilePhoto(file);
+      if (r.ok && r.photo) {
+        set(d => { d.identity.photo = r.photo; });
+        setToastType('success'); setToast('Photo mise à jour');
+      } else {
+        setToastType('error'); setToast(r.error || "Échec de l'envoi de la photo");
+      }
+    } catch (e) {
+      setToastType('error'); setToast(String(e));
+    } finally {
+      setPhotoBusy(false);
+    }
+  }, [set]);
+
+  const onPhotoRemove = useCallback(async () => {
+    setPhotoBusy(true);
+    try {
+      const r = await deleteProfilePhoto();
+      if (r.ok) {
+        set(d => { d.identity.photo = ''; });
+        setToastType('success'); setToast('Photo supprimée');
+      } else {
+        setToastType('error'); setToast(r.error || 'Échec de la suppression');
+      }
+    } catch (e) {
+      setToastType('error'); setToast(String(e));
+    } finally {
+      setPhotoBusy(false);
+    }
+  }, [set]);
 
   const onSave = useCallback(async () => {
     if (!p) return;
@@ -189,6 +227,33 @@ export default function ProfileMaster() {
 
       {/* Identité */}
       <Section title="Identité">
+        <div className="pm-photo-row">
+          <div className="pm-photo-preview">
+            {id.photo
+              ? <img src={profilePhotoUrl()} alt="" />
+              : <span className="pm-photo-empty">Aucune photo</span>}
+          </div>
+          <div>
+            <p className="field-hint" style={{ marginTop: 0 }}>
+              Optionnelle — désactivée par défaut sur tous les CV (voir la page « Modèles CV »
+              pour l'activer marché par marché).
+            </p>
+            <div className="pm-photo-actions">
+              <label className="btn btn-secondary btn-sm">
+                <ImagePlus size={13} strokeWidth={2} /> {id.photo ? 'Changer' : 'Ajouter une photo'}
+                <input
+                  type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={photoBusy}
+                  onChange={e => { const f = e.target.files?.[0]; if (f) onPhotoChange(f); e.target.value = ''; }}
+                />
+              </label>
+              {id.photo && (
+                <button className="pm-remove" onClick={onPhotoRemove} disabled={photoBusy}>
+                  <Trash2 size={12} strokeWidth={1.8} /> Supprimer
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
         <div className="pm-grid">
           <F label="Nom complet"><Text value={id.name} onChange={v => set(d => { d.identity.name = v; })} /></F>
           <F label="E-mail"><Text value={id.email} onChange={v => set(d => { d.identity.email = v; })} /></F>

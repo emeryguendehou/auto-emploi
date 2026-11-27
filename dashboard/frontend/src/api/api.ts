@@ -29,6 +29,9 @@ export interface QuotaUsage {
 }
 
 export interface QuotasData {
+  backend: 'direct' | 'omniroute';
+  dashboard_url: string;
+  routes: Record<string, string[]>;
   quotas: Record<string, QuotaProvider>;
   today_usage: Record<string, QuotaUsage>;
 }
@@ -256,8 +259,82 @@ export function stopRun() {
   return jsonPost('/run/stop');
 }
 
-export function generateCv(id: string): Promise<{ ok: boolean; cv: string; lm: string }> {
-  return jsonPost('/generate-cv', { id }) as Promise<{ ok: boolean; cv: string; lm: string }>;
+export interface CvRenderOverrides {
+  template?: string;
+  color?: string;
+  font?: string;
+  paper?: string;
+  show_photo?: boolean;
+}
+
+export function generateCv(id: string, overrides?: CvRenderOverrides): Promise<{ ok: boolean; cv: string; lm: string }> {
+  return jsonPost('/generate-cv', { id, ...overrides }) as Promise<{ ok: boolean; cv: string; lm: string }>;
+}
+
+/* ── Modèles de CV (gabarits, couleur, police, papier, photo) ── */
+
+export interface CvOption { id: string; label: string; description?: string }
+export interface CvPalette extends CvOption { hex: string }
+
+export interface CvTemplatePreviewHint {
+  accent: string;
+  header: 'none' | 'band' | 'band-tint';
+  sidebar_side: 'left' | 'right' | null;
+  name_align: 'left' | 'center';
+}
+export interface CvTemplateInfo extends CvOption { preview: CvTemplatePreviewHint }
+
+export interface CvTemplateOptions {
+  templates: CvTemplateInfo[];
+  palettes: CvPalette[];
+  fonts: CvOption[];
+  paper_formats: CvOption[];
+}
+
+export interface CvRenderPrefs {
+  template: string;
+  color: string;
+  font: string;
+  paper_format: string;
+  show_photo: boolean;
+}
+
+export function fetchCvTemplateOptions(): Promise<CvTemplateOptions> {
+  return jsonGet('/cv-template-options');
+}
+
+export function fetchCvTemplatePrefs(): Promise<{ prefs: Record<string, CvRenderPrefs> }> {
+  return jsonGet('/cv-template-prefs');
+}
+
+export function saveCvTemplatePrefs(prefs: Record<string, CvRenderPrefs>) {
+  return jsonPost('/cv-template-prefs/save', { prefs }) as Promise<{ ok: boolean; error?: string }>;
+}
+
+export function cvPreviewUrl(country: string, settings: Partial<CvRenderPrefs>): string {
+  const params = new URLSearchParams({ country });
+  if (settings.template) params.set('template', settings.template);
+  if (settings.color) params.set('color', settings.color);
+  if (settings.font) params.set('font', settings.font);
+  if (settings.paper_format) params.set('paper', settings.paper_format);
+  if (settings.show_photo !== undefined) params.set('show_photo', String(settings.show_photo));
+  return `${BASE}/cv-preview?${params.toString()}`;
+}
+
+export function profilePhotoUrl(): string {
+  return `${BASE}/profile-master/photo?t=${Date.now()}`;
+}
+
+export async function uploadProfilePhoto(file: File): Promise<{ ok: boolean; photo?: string; error?: string }> {
+  const form = new FormData();
+  form.append('file', file);
+  return jsonPost('/profile-master/photo', form) as Promise<{ ok: boolean; photo?: string; error?: string }>;
+}
+
+export async function deleteProfilePhoto(): Promise<{ ok: boolean; error?: string }> {
+  const res = await fetch(`${BASE}/profile-master/photo`, { method: 'DELETE' });
+  if (!res.ok) throw new Error(`DELETE /profile-master/photo failed: ${res.status}`);
+  return res.json();
 }
 
 export function setPostule(id: string, value: boolean) {

@@ -12,7 +12,7 @@ import os
 import re
 from pathlib import Path
 
-from .llm_rotation import candidates
+import llm_client
 
 SYSTEM_PROMPT = """Tu es un coach candidature senior, honnête et direct.
 On te donne une OFFRE d'emploi et le CV (déjà finalisé) d'un candidat.
@@ -45,40 +45,32 @@ def _cv_text_from_html(html_path) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def write_gap_notes(job: dict, html_path, outdir) -> "Path | None":
+def write_gap_notes(job: dict, html_path, outdir, filename: str = "notes_offre.md") -> "Path | None":
     """Écrit notes_offre.md dans outdir. Best-effort : None si aucun LLM."""
-    try:
-        from litellm import completion
-    except ImportError:
-        return None
-
     user = (
         f"OFFRE\n"
         f"Titre : {job.get('titre', '')}\n"
         f"Entreprise : {job.get('entreprise', '')}\n"
         f"Localisation : {job.get('localisation', '')}\n"
-        f"Description :\n{(job.get('description') or '')[:6000]}\n\n"
-        f"CV DU CANDIDAT (texte extrait)\n{_cv_text_from_html(html_path)[:6000]}"
+        f"Description :\n{(job.get('description') or '')}\n\n"
+        f"CV DU CANDIDAT (texte extrait)\n{_cv_text_from_html(html_path)}"
     )
 
-    for model, api_key in candidates():
-        try:
-            resp = completion(
-                model=model, api_key=api_key,
-                messages=[{"role": "system", "content": SYSTEM_PROMPT},
-                          {"role": "user", "content": user}],
-                max_tokens=900, temperature=0.3,
-            )
-            text = (resp.choices[0].message.content or "").strip()
-            if len(text) < 100:
-                continue
-            path = Path(outdir) / "notes_offre.md"
-            header = (f"# Analyse d'écarts — {job.get('titre', '')} @ "
-                      f"{job.get('entreprise', '')}\n\n"
-                      f"> Générée par LLM ({model}) : à lire avant de postuler, "
-                      f"le CV n'est jamais modifié par cette analyse.\n\n")
-            path.write_text(header + text + "\n", encoding="utf-8")
-            return path
-        except Exception:
-            continue
-    return None
+    try:
+        reply = llm_client.complete(
+            "analyse",
+            [{"role": "system", "content": SYSTEM_PROMPT},
+             {"role": "user", "content": user}],
+            max_tokens=4096, temperature=0.3,
+            validator=lambda text: len(text) >= 100 and all(
+                heading in text for heading in (
+                    "## Points forts", "## Écarts", "## Préparation", "## Drapeaux")),
+        )
+    except llm_client.LLMUnavailable:
+        return None
+    path = Path(outdir) / filename
+    header = (f"# Analyse d'écarts — {job.get('titre', '')} @ {job.get('entreprise', '')}\n\n"
+              f"> Modèle : {reply.model} ; route : {reply.route}. "
+              "Le CV n'est jamais modifié par cette analyse.\n\n")
+    path.write_text(header + reply.text + "\n", encoding="utf-8")
+    return path
