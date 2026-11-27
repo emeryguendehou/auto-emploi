@@ -4,6 +4,8 @@ Auto Emploi aide à chercher un emploi, à adapter son CV à l’offre et à sui
 
 **Pour essayer en deux minutes**, suivez [le guide des automatisations](docs/automatisations.md). Avec Python seul, vous pouvez proposer quatre offres fictives, relancer la vérification et constater que le registre les reconnaît.
 
+Dans Codex, ouvrez le projet et appelez `$recherche-cdi` ou `$recherche-alternance`. Le guide fournit des [exemples à copier dans un chat](docs/automatisations.md#appeler-les-skills-dans-codex) et les consignes pour planifier les recherches.
+
 | Exemple | Ce que la recherche vérifie |
 | --- | --- |
 | CDI en audit IT à Paris | Les missions de revue des habilitations correspondent-elles au stage du candidat ? |

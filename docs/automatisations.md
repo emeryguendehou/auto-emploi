@@ -41,14 +41,25 @@ Si le lendemain l’employeur confirme qu’un démarrage à 6 h 30 est possible
 3. Sur un clone neuf, exécutez `python candidature_registry.py init` une seule fois. Si le pipeline a déjà créé `data/jobs_global.json`, utilisez cette base. Planifiez les écritures des deux routines et du dashboard à des moments distincts.
 4. Lancez la consigne CDI ou alternance ci-dessous une première fois dans le projet. Vérifiez dans le bilan les annonces réellement ouvertes, les liens et le motif des exclusions. Les capacités de navigation et les accès aux plateformes doivent être disponibles dans l’environnement qui exécutera la recherche.
 
+## Appeler les skills dans Codex
+
+Ouvrez le dossier `auto-emploi` dans Codex et démarrez un chat dans ce projet. Les deux skills du dépôt se trouvent dans `.agents/skills/`. Une fois votre profil et votre registre prêts, saisissez `$`, choisissez le skill voulu et précisez votre recherche.
+
+| Skill du dépôt | Exemple à copier dans un chat |
+| --- | --- |
+| [recherche-cdi](../.agents/skills/recherche-cdi/SKILL.md) | `$recherche-cdi Cherche des CDI de coordinateur logistique autour de Lille. Vérifie si je peux arriver à l’heure avec les transports indiqués dans mon profil.` |
+| [recherche-alternance](../.agents/skills/recherche-alternance/SKILL.md) | `$recherche-alternance Cherche une alternance data à Lyon pour douze mois à partir de septembre. Indique les annonces dont le rythme école/entreprise reste à confirmer.` |
+
+Les deux skills utilisent votre profil et le même registre local. Pour essayer sur des offres fictives, suivez d’abord l’exercice en début de guide.
+
 ## Programmer les deux routines
 
 Dans les automatisations de Codex, créez deux tâches locales récurrentes rattachées au **même clone**. Donnez à chacune sa propre consigne, son horaire et son fuseau. Exemple de programmation du lundi au vendredi en heure de Paris :
 
 | Nom | Horaire d’exemple | Consigne à copier |
 | --- | --- | --- |
-| Recherche alternance | 03 h 00 | Depuis la racine, lis et applique `automations/alternance.md` et `automations/procedure.md`. Utilise mon profil local. Prépare le bilan et les dossiers pour relecture. |
-| Recherche CDI | 04 h 00 | Depuis la racine, lis et applique `automations/cdi.md` et `automations/procedure.md`. Utilise mon profil local. Prépare le bilan et les dossiers pour relecture. |
+| Recherche alternance | 03 h 00 | `$recherche-alternance Utilise mon profil local pour vérifier les nouvelles offres d’alternance. Prépare le bilan et les dossiers pour relecture.` |
+| Recherche CDI | 04 h 00 | `$recherche-cdi Utilise mon profil local pour vérifier les nouvelles offres de CDI dans mes domaines cibles. Prépare le bilan et les dossiers pour relecture.` |
 
 Choisissez des horaires où la machine et Codex peuvent exécuter les tâches. Si vos recherches durent plus d’une heure, espacez les horaires. Les fichiers du dépôt décrivent le travail à effectuer. La création des deux tâches dans votre installation active leur planification.
 
