@@ -40,4 +40,4 @@ Votre CV, vos critères, les clés API et l’historique des candidatures sont e
 
 <!-- CONTRIBUTEUR -->
 
-Distribué sous [licence MIT](LICENSE).
+Distribué sous la licence [MIT + NO CLAUDE (MITNC-1.0)](LICENSE).
